@@ -38,6 +38,9 @@ export interface Level {
 
 export const levelIds: LevelId[] = ['level1', 'level2', 'level3']
 
+// Vary the correct position across fixed choices. Level 1 transfer stays in numeric order.
+const boundsTransferAnswer = 'Reads and writes out of bounds at scores[4]. Stopping before 4 avoids it.'
+
 export const levels: Record<LevelId, Level> = {
   level1: {
     title: 'Integer Division',
@@ -51,9 +54,9 @@ export const levels: Record<LevelId, Level> = {
     transfer: {
       prompt: 'What is the value of delta / steps?',
       code: 'int delta = -19;\nint steps = 5;\n// What is the value of: delta / steps',
-      options: ['-3', '-4', '-3.8', '3'],
+      options: ['-4', '-3.8', '-3', '3'],
       correct: '-3',
-      hint: 'Check the operand types and which whole number is closer to zero.',
+      hint: 'Check the operand types and which integer is closer to zero.',
       feedback: 'Both operands are int. C drops the fractional part toward zero, so the quotient −3.8 becomes −3.',
     },
   },
@@ -63,56 +66,56 @@ export const levels: Record<LevelId, Level> = {
     initial: {
       prompt: 'What prints, and what is the final value of a?',
       code: 'int a = 1;\nif (a = 5) {\n    printf("Match");\n} else {\n    printf("No match");\n}',
-      options: ['Match, a = 5', 'No match, a = 1', 'Match, a = 1', 'Compiler error'],
+      options: ['No match, a = 1', 'Match, a = 5', 'Match, a = 1', 'Compiler error'],
     },
     reasons: [
-      { id: 'store', label: 'I put 5 into a and tested the new value.' },
       { id: 'compare', label: 'I checked whether a was already 5.' },
       { id: 'test_only', label: 'I tested 5 without changing a.' },
+      { id: 'store', label: 'I put 5 into a and tested the new value.' },
       { id: 'invalid', label: 'I thought C would reject a single = here.' },
       other,
     ],
     transfer: {
       prompt: 'Which branch runs, and what is the final value of x?',
       code: 'int x = 10;\nif (x = -2) {\n    /* if branch */\n} else {\n    /* else branch */\n}',
-      options: ['else branch, x = 10', 'if branch, x = -2', 'else branch, x = -2', 'if branch, x = 10'],
+      options: ['else branch, x = 10', 'if branch, x = 10', 'else branch, x = -2', 'if branch, x = -2'],
       correct: 'if branch, x = -2',
       hint: 'Trace what a single = stores, then check whether the condition is zero.',
       feedback: 'The assignment stores −2 in x. Its value is non-zero, so the if branch runs.',
     },
   },
   level3: {
-    title: 'Array Bounds & UB',
+    title: 'Array Bounds',
     badge: 'Interactive Counterexample Lab',
     initial: {
       prompt: 'What happens when this write runs?',
       code: 'int arr[5] = {10, 20, 30, 40, 50};\narr[5] = 99;',
       options: [
-        'Undefined Behavior — out-of-bounds write with no C guarantee',
-        'Updates 50 to 99',
-        'Expands array to 6 elements',
-        'Throws a safe runtime exception',
+        'Updates the last element (50) to 99',
+        'Grows the array to hold 6 elements',
+        'Stops safely with a runtime bounds error',
+        'Undefined behavior (no guaranteed outcome)',
       ],
     },
     reasons: [
       { id: 'one_based', label: 'I counted the first element as 1.' },
-      { id: 'grow', label: 'I expected a new slot to be added.' },
       { id: 'outside', label: 'I counted from 0 and ran out of slots.' },
+      { id: 'grow', label: 'I expected a new slot to be added.' },
       { id: 'checked', label: 'I expected C to stop the write safely.' },
       other,
     ],
     transfer: {
-      prompt: 'Where is the bug in this loop?',
+      prompt: 'What happens when this loop runs?',
       code: 'int scores[4] = {80, 85, 90, 95};\nfor (int i = 0; i <= 4; i++) {\n    scores[i] += 5;\n}',
       options: [
-        'The loop should start at i = 1',
-        'There is no bug because scores has four elements',
-        'i <= 4 writes out-of-bounds at scores[4]; must be i < 4',
-        'The loop should stop at i < 3',
+        'Adds 5 to all four scores safely. The last iteration uses scores[3].',
+        'Grows the array at scores[4]. The extra iteration creates a fifth slot.',
+        boundsTransferAnswer,
+        'Stops safely at scores[4]. C checks the index before each access.',
       ],
-      correct: 'i <= 4 writes out-of-bounds at scores[4]; must be i < 4',
+      correct: boundsTransferAnswer,
       hint: 'List the valid indices, then check the final iteration of the loop.',
-      feedback: 'Four elements have indices 0 through 3. Using i < 4 keeps every write inside the array.',
+      feedback: 'The valid indices are 0 through 3. At i = 4, += attempts to read and write outside the array, which is undefined behavior. Using i < 4 avoids that iteration.',
     },
   },
 }

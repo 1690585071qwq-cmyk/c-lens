@@ -10,6 +10,34 @@ function storageKey(mode: Mode) {
   return `c-lens:workspace:v1:${mode}`
 }
 
+const previousBoundsAnswers = new Map([
+  ['Undefined Behavior — out-of-bounds write with no C guarantee', 'Undefined behavior (no guaranteed outcome)'],
+  ['Updates 50 to 99', 'Updates the last element (50) to 99'],
+  ['Expands array to 6 elements', 'Grows the array to hold 6 elements'],
+  ['Throws a safe runtime exception', 'Stops safely with a runtime bounds error'],
+])
+
+function pastLab(stage: Stage) {
+  return stage === 'transfer' || stage === 'complete'
+}
+
+// Older v1 snapshots have no interaction flags. Keep transfers already underway,
+// but require an interaction if the learner is still in a lab.
+function migrateLegacyWorkspace(saved: Workspace) {
+  if (saved.session?.schemaVersion !== '1.0' || saved.labInteracted !== undefined) return
+  const { stages, session } = saved
+  saved.labInteracted = { level2: pastLab(stages.level2), level3: pastLab(stages.level3) }
+  const answer = session.level3.initialAnswer
+  if (answer) session.level3.initialAnswer = previousBoundsAnswers.get(answer) ?? answer
+  for (const id of levelIds) {
+    const record = session[id]
+    if (stages[id] === 'transfer' && record.transferAttempts > 0 && record.transferOutcome === 'not_started') {
+      record.transferOutcome = 'attempted_unsolved'
+    }
+    record.explanationText = record.explanationText.trim()
+  }
+}
+
 function validLevel(id: LevelId, record: LevelRecord, stage: Stage): boolean {
   if (!record || typeof record.otherReasonText !== 'string' || typeof record.explanationText !== 'string') return false
   if (!['predict', 'reason', 'mismatch', 'lab', 'transfer', 'complete'].includes(stage)) return false
@@ -27,7 +55,8 @@ function validLevel(id: LevelId, record: LevelRecord, stage: Stage): boolean {
   if (stage === 'complete') {
     return transferAttempts > 0 && transferOutcome === (transferAttempts === 1 ? 'post_lab_first_try' : 'solved_after_retry')
   }
-  return transferOutcome === 'not_started' && (stage === 'transfer' || transferAttempts === 0)
+  if (transferAttempts === 0) return transferOutcome === 'not_started'
+  return stage === 'transfer' && transferOutcome === 'attempted_unsolved'
 }
 
 // Recompute the route so a stale or inconsistent snapshot cannot reveal the wrong example.
@@ -50,13 +79,19 @@ function validRoute(record: DivisionRecord, stage: Stage): boolean {
     record.counterexampleAlignedWithRule === checkCounterexampleAlignment(route.predictedCounterexampleAnswer, prediction)
 }
 
+function validInteraction(stage: Stage, interacted: boolean): boolean {
+  return typeof interacted === 'boolean' && (stage === 'lab' || interacted === pastLab(stage))
+}
+
 function validWorkspace(state: Workspace, mode: Mode): boolean {
-  const { session, active, stages, reasonOrder } = state
+  const { session, active, stages, reasonOrder, labInteracted } = state
   return session?.schemaVersion === '1.0' && session.mode === mode &&
     typeof session.startedAt === 'string' && Number.isFinite(Date.parse(session.startedAt)) &&
     levelIds.includes(active) && Array.isArray(reasonOrder) && reasonOrder.length === divisionReasons.length &&
     reasonOrder.at(-1) === 'other' && divisionReasons.every(reason => reasonOrder.includes(reason.id)) &&
     levelIds.every(id => validLevel(id, session[id], stages?.[id])) &&
+    validInteraction(stages.level2, labInteracted?.level2) &&
+    validInteraction(stages.level3, labInteracted?.level3) &&
     validRoute(session.level1, stages.level1)
 }
 
@@ -65,6 +100,7 @@ export function loadWorkspace(mode: Mode): Workspace {
     const raw = localStorage.getItem(storageKey(mode))
     if (raw) {
       const saved = JSON.parse(raw)
+      if (saved) migrateLegacyWorkspace(saved)
       if (saved && validWorkspace(saved, mode)) return saved
     }
   } catch {
@@ -73,9 +109,21 @@ export function loadWorkspace(mode: Mode): Workspace {
   return createWorkspace(mode)
 }
 
+export function clearWorkspace(mode: Mode): boolean {
+  try {
+    localStorage.removeItem(storageKey(mode))
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function saveWorkspace(state: Workspace): boolean {
   try {
-    localStorage.setItem(storageKey(state.session.mode), JSON.stringify(state))
+    const snapshot = JSON.stringify(state, (key, value) =>
+      key === 'explanationText' && typeof value === 'string' ? value.trim() : value,
+    )
+    localStorage.setItem(storageKey(state.session.mode), snapshot)
     return true
   } catch {
     return false
@@ -111,7 +159,7 @@ export function createSampleStudentSession(): SessionRecord {
       explanationText: 'The assignment stores -2 in x, and any non-zero value takes the if branch.',
     },
     level3: {
-      initialAnswer: 'Updates 50 to 99',
+      initialAnswer: 'Updates the last element (50) to 99',
       reasonId: 'one_based',
       otherReasonText: '',
       confidence: 'guessing',

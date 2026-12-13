@@ -49,6 +49,7 @@ export default function JudgeSpotlight() {
         <div className="grid gap-2.5">
           {learners.map(learner => (
             <button
+              type="button"
               key={learner.id}
               className="learner"
               aria-expanded={preview === learner}
@@ -70,7 +71,7 @@ export default function JudgeSpotlight() {
           <div className="mt-4 rounded-xl border border-indigo-100 bg-white p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h3 className="font-bold">Learner {preview.letter} · Counterexample preview</h3>
-              <button aria-label="Close preview" className="icon-button" onClick={() => setPreview(null)}><X size={18} /></button>
+              <button type="button" aria-label="Close preview" className="icon-button" onClick={() => setPreview(null)}><X size={18} /></button>
             </div>
             <CounterexampleComparison id={preview.id} />
           </div>

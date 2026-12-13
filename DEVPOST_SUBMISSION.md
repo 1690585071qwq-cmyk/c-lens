@@ -35,9 +35,9 @@ The design draws on Treagust’s two-tier diagnostic approach and Qian and Lehma
 
 The prototype runs entirely in the browser with Vite, React, TypeScript, Tailwind CSS and Lucide icons. The pure diagnostic engine is separate from the lesson data, React components and session storage. Vitest checks the 54 combinations of value, reason and confidence, along with shuffling, prediction alignment, retries, storage and export.
 
-Level 1 adapts to the learner’s response. Levels 2 and 3 are **Interactive Counterexample Labs**. Switching between assignment and equality updates memory, condition value and branch together. The array lab displays five cells and halts at either boundary because C gives no guaranteed outcome for an invalid write.
+Level 1 adapts to the learner’s response. Levels 2 and 3 are **Interactive Counterexample Labs**. Both show the learner’s original prediction and require an interaction before transfer. Switching between assignment and equality updates memory, condition value and branch together. The array lab distinguishes forming a pointer before the array from dereferencing a one-past-the-end pointer. Each action halts the simulation.
 
-In Judge mode, try both spotlight rules and open the sample report. Those previews leave the learner’s record untouched. The separate `?pilot=1` mode removes both previews. **Export Session JSON** saves the current record locally and offers a copyable preview. The app requests no account, name or student ID. Learners should leave identifying details out of written responses.
+In Judge mode, try both spotlight rules and select **Preview Sample Report**. Those previews leave the learner’s record untouched. The separate `?pilot=1` mode removes both previews. **Export Session JSON** downloads the current record and offers a copyable preview. Between learners, confirm **Reset Demo** to remove the saved record for the active mode. The next session is saved only after a learner changes the workspace. The app requests no account, name or student ID. Learners should leave identifying details out of written responses.
 
 ### AI Usage Disclosure
 
@@ -65,13 +65,15 @@ Use **Rule-to-Counterexample Alignment** as a consistency check. Among pilot rec
 
 Of the [X] learners who answered `2` on `7 / 3` using a non-C rule, [Y] answered `-19 / 5` correctly on their first post-lab attempt.
 
-Define this cohort using Level 1 records with `initialAnswer = "2"` and `routeClassification = "consistent_misconception"` in pilot mode. Count `post_lab_first_try` in the numerator. Keep retries, unsuccessful attempts and missing attempts visible so the denominator stays the same.
+Define this cohort using Level 1 records with `initialAnswer = "2"` and `routeClassification = "consistent_misconception"` in pilot mode. Count `post_lab_first_try` in the numerator. Keep the whole cohort in the denominator, including `solved_after_retry`, `attempted_unsolved` and `not_started` outcomes.
+
+The individual report answers a separate question. **Post-Lab First-Try Transfer** counts first-try successes across levels where the learner submitted at least one transfer answer after a lab. It includes unfinished attempts (`attempted_unsolved`) and excludes levels without a submission (`not_started`). Level 1 direct transfers (`none_go_transfer`) are excluded from both counts. Their first-try success appears as **Direct First Try** and retains the `post_lab_first_try` outcome in the export.
 
 | Cohort size | First try | Solved after retry | Attempted, unsolved | No attempt | First-try rate |
 | --- | --- | --- | --- | --- | --- |
 | [TO BE FILLED AFTER PILOT TEST] | [Y] | [R] | [U] | [M] | [Y / X] |
 
-Review each learner’s `explanationText` independently of the selected value.
+Review each learner’s optional `explanationText` independently of the selected value.
 
 | Score | Explanation rubric | Count |
 | --- | --- | --- |

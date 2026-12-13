@@ -11,6 +11,7 @@ export interface Workspace {
   active: LevelId
   stages: Record<LevelId, Stage>
   reasonOrder: DivisionReasonId[]
+  labInteracted: { level2: boolean; level3: boolean }
 }
 
 export type Action =
@@ -20,6 +21,7 @@ export type Action =
   | { type: 'revise' }
   | { type: 'keep' }
   | { type: 'reveal'; answer: string }
+  | { type: 'interact' }
   | { type: 'transfer' }
   | { type: 'explain'; text: string }
   | { type: 'attempt'; correct: boolean }
@@ -52,6 +54,7 @@ export function createWorkspace(mode: SessionRecord['mode']): Workspace {
     active: 'level1',
     stages: { level1: 'predict', level2: 'predict', level3: 'predict' },
     reasonOrder: shuffleDivisionReasons(divisionReasons).map(reason => reason.id),
+    labInteracted: { level2: false, level3: false },
     session: {
       schemaVersion: '1.0',
       mode,
@@ -64,10 +67,15 @@ export function createWorkspace(mode: SessionRecord['mode']): Workspace {
 }
 
 export function reduceWorkspace(state: Workspace, action: Action): Workspace {
-  if (action.type === 'switch') return { ...state, active: action.level }
-
   const { active } = state
+  if (action.type === 'switch') return action.level === active ? state : { ...state, active: action.level }
+
   let stage = state.stages[active]
+  if (action.type === 'interact') {
+    if (active === 'level1' || stage !== 'lab' || state.labInteracted[active]) return state
+    return { ...state, labInteracted: { ...state.labInteracted, [active]: true } }
+  }
+
   // Copy only the active record. The other two levels keep their progress and identity.
   const session = { ...state.session, [active]: { ...state.session[active] } }
   const current = session[active]
@@ -117,19 +125,24 @@ export function reduceWorkspace(state: Workspace, action: Action): Workspace {
       break
     }
     case 'transfer':
-      if (stage !== 'lab' || (active === 'level1' && division.counterexamplePrediction === null)) return state
+      if (stage !== 'lab') return state
+      if (active === 'level1' ? division.counterexamplePrediction === null : !state.labInteracted[active]) return state
       stage = 'transfer'
       break
-    case 'explain':
-      if (stage !== 'transfer') return state
-      current.explanationText = action.text
+    case 'explain': {
+      const text = action.text.trim()
+      if (stage !== 'transfer' || current.explanationText === text) return state
+      current.explanationText = text
       break
+    }
     case 'attempt':
       if (stage !== 'transfer') return state
       current.transferAttempts++
       if (action.correct) {
         current.transferOutcome = current.transferAttempts === 1 ? 'post_lab_first_try' : 'solved_after_retry'
         stage = 'complete'
+      } else {
+        current.transferOutcome = 'attempted_unsolved'
       }
       break
   }

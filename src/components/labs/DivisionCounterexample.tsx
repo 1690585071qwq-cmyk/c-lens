@@ -5,23 +5,25 @@ import { examples, type ExampleId } from '../../data/counterexamples'
 function NegativeNumberLine() {
   // On the interval [-3, 0], the exact quotient -7/3 lies 2/9 of the way across.
   return (
-    <div aria-hidden="true" className="relative mx-5 mt-2 h-16 font-mono text-xs font-semibold text-slate-600">
-      <div className="absolute inset-x-0 top-8 h-0.5 bg-slate-300" />
+    <div aria-hidden="true" className="relative mx-3 h-22 font-mono text-xs font-semibold text-slate-600">
+      <div className="absolute inset-x-0 top-15 h-0.5 bg-slate-300" />
       {[-3, -2, -1, 0].map(n => (
-        <div key={n} className="absolute top-7 -translate-x-1/2 text-center" style={{ left: `${(n + 3) * 100 / 3}%` }}>
+        <div key={n} className="absolute top-14 -translate-x-1/2 text-center" style={{ left: `${(n + 3) * 100 / 3}%` }}>
           <div className="mx-auto mb-1 h-2.5 w-0.5 bg-slate-400" />
           <span className={n === -3 ? 'text-amber-800' : n === -2 ? 'text-emerald-800' : ''}>{n}</span>
         </div>
       ))}
-      <div className="absolute top-8 left-0 h-0.5 w-[22.222%] bg-amber-600">
+      <div className="absolute top-11 left-0 h-0.5 w-[22.222%] bg-amber-600">
+        <span className="absolute inset-x-0 bottom-1 text-center font-sans text-amber-800">Floor</span>
         <div className="absolute -top-[3px] left-0 size-2 rotate-45 border-b-2 border-l-2 border-amber-600" />
       </div>
-      <div className="absolute top-8 left-[22.222%] h-0.5 w-[11.111%] bg-emerald-600">
+      <div className="absolute top-11 left-[22.222%] h-0.5 w-[11.111%] bg-emerald-600">
+        <span className="absolute inset-x-0 bottom-1 text-center font-sans text-emerald-800">C</span>
         <div className="absolute -top-[3px] right-0 size-2 rotate-45 border-t-2 border-r-2 border-emerald-600" />
       </div>
       <div className="absolute top-0 left-[22.222%] -translate-x-1/2 whitespace-nowrap text-indigo-700">
         -7/3 (-2.33…)
-        <div className="mx-auto h-3 w-px bg-indigo-500" />
+        <div className="mx-auto h-10 w-px bg-indigo-500" />
         <div className="mx-auto size-2.5 rounded-full bg-indigo-600 ring-2 ring-white" />
       </div>
     </div>
@@ -47,7 +49,10 @@ export function CounterexampleComparison({ id }: { id: ExampleId }) {
       </div>
       {id === 'neg_seven_div_three' && <NegativeNumberLine />}
       <p className="text-sm leading-relaxed text-slate-700">
-        {explanation} <span className="whitespace-nowrap text-xs text-slate-500">C11 §6.5.5</span>
+        {explanation}{' '}
+        <span className="whitespace-nowrap text-xs text-slate-500">
+          {id === 'int_vs_float_pair' ? 'C11 §6.5.5, §6.3.1.8' : 'C11 §6.5.5'}
+        </span>
       </p>
     </div>
   )
@@ -67,7 +72,8 @@ export default function DivisionCounterexample({ id, prediction, onReveal }: Pro
     return (
       <section aria-live="polite" className="space-y-4">
         <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-          You predicted <code>{expression} = {prediction}</code>
+          You predicted <code className="whitespace-nowrap">{expression} = {prediction}</code>
+          {id === 'int_vs_float_pair' && <> — in C, <code className="whitespace-nowrap">7 / 2</code> is <code>3</code>.</>}
         </h2>
         <CounterexampleComparison id={id} />
       </section>

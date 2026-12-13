@@ -15,6 +15,7 @@ describe('diagnostic workspace', () => {
     const start = createWorkspace('pilot')
     expect(start.session.mode).toBe('pilot')
     expect(start.reasonOrder.at(-1)).toBe('other')
+    expect(run(start, { type: 'switch', level: 'level1' }, { type: 'interact' })).toBe(start)
     expect(run(start, reason('round'), { type: 'transfer' })).toBe(start)
     const locked = run(start, { type: 'lock', answer: '2' }, { type: 'lock', answer: '3' })
     expect(locked.stages.level1).toBe('reason')
@@ -26,9 +27,11 @@ describe('diagnostic workspace', () => {
     const ready = run(createWorkspace('pilot'), { type: 'lock', answer: '2' }, reason('truncate'))
     expect(ready.stages.level1).toBe('transfer')
     expect(ready.session.level1.counterexampleId).toBe('none_go_transfer')
+    expect(ready.session.level1.transferOutcome).toBe('not_started')
     const retry = run(ready, { type: 'attempt', correct: false })
     expect(retry.stages.level1).toBe('transfer')
-    const done = run(retry, { type: 'explain', text: 'Drop the fraction.' }, { type: 'attempt', correct: true })
+    expect(retry.session.level1).toMatchObject({ transferAttempts: 1, transferOutcome: 'attempted_unsolved' })
+    const done = run(retry, { type: 'explain', text: '  Drop the fraction.  ' }, { type: 'attempt', correct: true })
     expect(done.stages.level1).toBe('complete')
     expect(done.session.level1).toMatchObject({
       transferAttempts: 2,
@@ -38,12 +41,30 @@ describe('diagnostic workspace', () => {
     expect(run(done, { type: 'attempt', correct: true }, { type: 'explain', text: '' })).toBe(done)
   })
 
+  it('keeps repeated wrong submissions in progress and saves trimmed optional explanations', () => {
+    const ready = run(createWorkspace('pilot'),
+      { type: 'lock', answer: '2' }, reason('floor'), { type: 'reveal', answer: '-3' }, { type: 'transfer' },
+    )
+    expect(run(ready, { type: 'explain', text: '  ' })).toBe(ready)
+    const unsolved = run(ready,
+      { type: 'attempt', correct: false }, { type: 'explain', text: '  I rounded down.  ' },
+      { type: 'attempt', correct: false },
+    )
+    expect(unsolved.session.level1).toMatchObject({
+      transferAttempts: 2, transferOutcome: 'attempted_unsolved', explanationText: 'I rounded down.',
+    })
+    const solved = run(unsolved, { type: 'explain', text: '  ' }, { type: 'attempt', correct: true })
+    expect(solved.session.level1).toMatchObject({
+      transferAttempts: 3, transferOutcome: 'solved_after_retry', explanationText: '',
+    })
+  })
+
   it.each([['3', true], ['2', false]] as const)(
     'records only the first prediction of %s before revealing the example',
     (answer, aligned) => {
       const lab = run(createWorkspace('default'), { type: 'lock', answer: '2' }, reason('round'))
       expect(lab.stages.level1).toBe('lab')
-      expect(run(lab, { type: 'transfer' })).toBe(lab)
+      expect(run(lab, { type: 'interact' }, { type: 'transfer' })).toBe(lab)
       const revealed = run(lab, { type: 'reveal', answer })
       expect(run(revealed, { type: 'reveal', answer: '2' })).toBe(revealed)
       const done = run(revealed, { type: 'transfer' }, { type: 'attempt', correct: true })
@@ -88,22 +109,31 @@ describe('diagnostic workspace', () => {
     })
   })
 
-  it('preserves each level independently and always shows the two fixed labs', () => {
+  it('requires a separate interaction in each fixed lab and remembers it across level switches', () => {
     const started = run(createWorkspace('pilot'),
       { type: 'switch', level: 'level2' },
+      { type: 'interact' },
       { type: 'lock', answer: 'Match, a = 5' }, reason('store'),
       { type: 'switch', level: 'level3' },
-      { type: 'lock', answer: 'Updates 50 to 99' }, reason('one_based'),
+      { type: 'lock', answer: 'Updates the last element (50) to 99' }, reason('one_based'),
     )
     expect(started.stages).toEqual({ level1: 'predict', level2: 'lab', level3: 'lab' })
-    const result = run(started,
+    expect(run(started, { type: 'transfer' })).toBe(started)
+    const interacted = run(started, { type: 'interact' })
+    expect(interacted.labInteracted).toEqual({ level2: false, level3: true })
+    expect(run(interacted, { type: 'interact' })).toBe(interacted)
+    const level2 = run(interacted, { type: 'switch', level: 'level2' })
+    expect(run(level2, { type: 'transfer' })).toBe(level2)
+    const result = run(level2,
+      { type: 'interact' }, { type: 'transfer' }, { type: 'attempt', correct: true },
+      { type: 'switch', level: 'level3' },
       { type: 'transfer' }, { type: 'attempt', correct: false },
-      { type: 'switch', level: 'level2' },
-      { type: 'transfer' }, { type: 'attempt', correct: true },
     )
     expect(result.stages).toEqual({ level1: 'predict', level2: 'complete', level3: 'transfer' })
     expect(result.session.level2.transferOutcome).toBe('post_lab_first_try')
     expect(result.session.level3.transferAttempts).toBe(1)
+    expect(result.session.level3.transferOutcome).toBe('attempted_unsolved')
+    expect(result.session).not.toHaveProperty('labInteracted')
     expect(result.session.level1).toBe(started.session.level1)
   })
 })

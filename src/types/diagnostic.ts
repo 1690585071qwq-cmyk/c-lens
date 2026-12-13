@@ -23,7 +23,7 @@ export interface DivisionRouteResult {
 }
 
 export type LevelId = 'level1' | 'level2' | 'level3'
-export type TransferOutcome = 'not_started' | 'post_lab_first_try' | 'solved_after_retry'
+export type TransferOutcome = 'not_started' | 'attempted_unsolved' | 'post_lab_first_try' | 'solved_after_retry'
 
 export interface LevelRecord<Answer extends string = string, Reason extends string = string> {
   initialAnswer: Answer | null

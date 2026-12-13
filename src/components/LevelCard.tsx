@@ -17,12 +17,13 @@ function Clarification({ record, dispatch }: { record: DivisionRecord; dispatch:
     <>
       <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight"><MessagesSquare size={22} /> Check your rule</h2>
       <p className="my-5 rounded-xl border border-amber-200 bg-amber-50 p-5 leading-relaxed text-amber-950">
-        Wait — applying that rule to <code>7 / 3</code> gives <strong>{expectedValueByRule}</strong>, not <strong>{initialAnswer}</strong>.
+        Applying that rule to <code>7 / 3</code> gives <strong>{expectedValueByRule === '2.33' ? 'about 2.33' : expectedValueByRule}</strong>.
+        You predicted <strong>{initialAnswer}</strong>.
         Would you like to adjust your answer or reason?
       </p>
       <div className="flex flex-wrap gap-3">
-        <button className="btn-outline" onClick={() => dispatch({ type: 'revise' })}>Revise Answer / Reason</button>
-        <button className="btn-primary" onClick={() => dispatch({ type: 'keep' })}>Keep It &amp; Compare 7 / 2 vs 7.0 / 2</button>
+        <button type="button" className="btn-primary" onClick={() => dispatch({ type: 'revise' })}>Revise Answer / Reason</button>
+        <button type="button" className="btn-outline" onClick={() => dispatch({ type: 'keep' })}>Keep It &amp; Continue</button>
       </div>
     </>
   )
@@ -80,6 +81,8 @@ export default function LevelCard({ state, dispatch, openReport }: Props) {
   }, [key])
 
   const next = levelIds.find(level => stages[level] !== 'complete')
+  const needsInteraction = active !== 'level1' && !state.labInteracted[active]
+  const onInteract = () => dispatch({ type: 'interact' })
   return (
     <section className="level-card" aria-label={levels[active].title}>
       <Steps state={state} />
@@ -93,11 +96,18 @@ export default function LevelCard({ state, dispatch, openReport }: Props) {
               <DivisionCounterexample id={counterexampleId} prediction={counterexamplePrediction}
                 onReveal={answer => dispatch({ type: 'reveal', answer })} />
             )}
-            {active === 'level2' && <AssignmentLab />}
-            {active === 'level3' && <BoundsBoundaryLab />}
+            {active !== 'level1' && (
+              <p className="mb-4 rounded-lg bg-slate-50 px-4 py-2.5 text-sm text-slate-600">
+                Your initial prediction <strong className="ml-1 text-slate-900">{session[active].initialAnswer}</strong>
+              </p>
+            )}
+            {active === 'level2' && <AssignmentLab onInteract={onInteract} />}
+            {active === 'level3' && <BoundsBoundaryLab onInteract={onInteract} />}
             {(active !== 'level1' || counterexamplePrediction !== null) && (
-              <div className="mt-5 flex justify-end">
-                <button className="btn-primary" onClick={() => dispatch({ type: 'transfer' })}>
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+                {needsInteraction && <p id="lab-hint" className="text-sm text-slate-600">Interact with the lab above to continue.</p>}
+                <button type="button" className="btn-primary" disabled={needsInteraction}
+                  aria-describedby={needsInteraction ? 'lab-hint' : undefined} onClick={() => dispatch({ type: 'transfer' })}>
                   Continue to Transfer <ArrowRight size={18} />
                 </button>
               </div>
@@ -115,8 +125,8 @@ export default function LevelCard({ state, dispatch, openReport }: Props) {
               <p className="mt-1 text-sm">{levels[active].transfer.feedback}</p>
             </div>
             <div className="mt-5 flex flex-wrap justify-end gap-3">
-              <button className={next ? 'btn-outline' : 'btn-primary'} onClick={openReport}>Diagnostic Report</button>
-              {next && <button className="btn-primary" onClick={() => dispatch({ type: 'switch', level: next })}>
+              <button type="button" className={next ? 'btn-outline' : 'btn-primary'} onClick={openReport}>Diagnostic Report</button>
+              {next && <button type="button" className="btn-primary" onClick={() => dispatch({ type: 'switch', level: next })}>
                 {levels[next].title} <ArrowRight size={18} />
               </button>}
             </div>

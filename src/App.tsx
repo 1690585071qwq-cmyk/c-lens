@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Check, HardDrive } from 'lucide-react'
 import Header, { type Panel } from './components/Header'
 import JudgeSpotlight from './components/JudgeSpotlight'
 import LevelCard from './components/LevelCard'
 import SessionPanel from './components/SessionPanel'
 import { downloadSession } from './utils/exportSession'
-import { loadWorkspace, saveWorkspace } from './utils/storage'
+import { clearWorkspace, loadWorkspace, saveWorkspace } from './utils/storage'
 import { levelIds, levels } from './data/levels'
 import { createWorkspace, reduceWorkspace, type Action } from './engine/workspace'
 
@@ -17,13 +17,19 @@ export default function App() {
   const [panel, setPanel] = useState<Panel | null>(null)
   const [saved, setSaved] = useState(true)
   const [downloadStarted, setDownloadStarted] = useState(false)
-  useEffect(() => { setSaved(saveWorkspace(state)) }, [state])
+
+  // Persist learner actions only. Opening the app, previews and resets must leave an empty key absent.
+  function dispatch(action: Action) {
+    const next = reduceWorkspace(state, action)
+    if (next === state) return
+    setState(next)
+    setSaved(saveWorkspace(next))
+  }
 
   function openPanel(next: Panel) {
     if (next === 'export') setDownloadStarted(downloadSession(state.session))
     setPanel(next)
   }
-  const dispatch = (action: Action) => setState(prev => reduceWorkspace(prev, action))
   const completed = levelIds.filter(id => state.stages[id] === 'complete').length
 
   return (
@@ -34,7 +40,7 @@ export default function App() {
         <div className="level-nav">
           <nav aria-label="Levels">
             {levelIds.map((id, i) => (
-              <button key={id} onClick={() => dispatch({ type: 'switch', level: id })}
+              <button type="button" key={id} onClick={() => dispatch({ type: 'switch', level: id })}
                 aria-current={state.active === id ? 'page' : undefined}>
                 <span className={state.stages[id] === 'complete' ? 'completed' : ''}>
                   {state.stages[id] === 'complete' ? <Check size={15} /> : i + 1}
@@ -60,6 +66,7 @@ export default function App() {
       {panel && (
         <SessionPanel panel={panel} session={state.session} downloadStarted={downloadStarted}
           onClose={() => setPanel(null)} onReset={() => {
+            setSaved(clearWorkspace(mode))
             setState(createWorkspace(mode))
             setPanel(null)
           }} />

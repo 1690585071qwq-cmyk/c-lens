@@ -3,12 +3,13 @@ import { CircleCheck, RotateCcw, TriangleAlert } from 'lucide-react'
 
 const initialValues = [10, 20, 30, 40, 50]
 
-export default function BoundsBoundaryLab() {
+export default function BoundsBoundaryLab({ onInteract }: { onInteract: () => void }) {
   const [values, setValues] = useState(initialValues)
   const [index, setIndex] = useState<number | null>(null)
   const halted = index !== null && (index < 0 || index >= values.length)
 
   function write(target: number) {
+    onInteract()
     setIndex(target)
     if (target >= 0 && target < values.length) {
       setValues(values.map((value, i) => (i === target ? 99 : value)))
@@ -64,7 +65,7 @@ export default function BoundsBoundaryLab() {
             key={i}
             disabled={halted}
             onClick={() => write(i)}
-            className={`flex min-w-0 flex-col items-center justify-center gap-3 border-y border-slate-200 font-mono focus-visible:z-10 enabled:hover:bg-indigo-50
+            className={`flex min-w-0 flex-col items-center justify-center gap-3 border-y border-slate-200 font-mono focus-visible:z-10 enabled:hover:bg-indigo-50 disabled:opacity-50
               ${i > 0 ? 'border-l' : ''}
               ${index === i ? 'bg-emerald-50 ring-2 ring-emerald-500 ring-inset' : 'bg-white'}`}
           >
@@ -80,12 +81,19 @@ export default function BoundsBoundaryLab() {
         <div role="alert" className="mt-4 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-relaxed text-rose-950">
           <TriangleAlert size={19} className="mt-0.5 shrink-0 text-rose-700" aria-hidden="true" />
           <div>
-            <h3 className="font-bold">Out-of-Bounds Write — Undefined Behavior (ISO/IEC 9899:2011 C11 §6.5.6)</h3>
+            <h3 className="font-bold">Out-of-Bounds Write — Undefined Behavior</h3>
             <p className="mt-1">
-              The lab stopped before writing to <code className="font-bold">arr[{index}]</code>. C performs no bounds check
-              and makes <strong>no guarantee</strong> about the outcome. The program may corrupt memory, crash, or appear to work.
+              {index === -1 ? (
+                <>Forming <code>arr - 1</code>, a pointer before the first element, already causes undefined behavior, even before a read or write at <code>arr[-1]</code>.</>
+              ) : (
+                <>C allows <code>arr + 5</code>, a one-past-the-end pointer. Dereferencing it to read or write <code>arr[5]</code> causes undefined behavior.</>
+              )}
+            </p>
+            <p className="mt-1">
+              C requires no bounds check and makes <strong>no guarantee</strong> about the outcome. The program may corrupt memory, crash, or appear to work.
             </p>
             <p className="mt-1 font-medium">Select Reset Array to try again.</p>
+            <p className="mt-2 text-xs">ISO/IEC 9899:2011 C11 §§6.5.6, 6.5.2.1, 6.5.3.2</p>
           </div>
         </div>
       ) : (

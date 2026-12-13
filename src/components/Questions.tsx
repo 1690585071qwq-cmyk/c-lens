@@ -9,8 +9,8 @@ interface Props {
   dispatch: Dispatch<Action>
 }
 
-function CodeBlock({ code }: { code: string }) {
-  if (code === '7 / 3') {
+function CodeBlock({ code, compact = false }: { code: string; compact?: boolean }) {
+  if (code === '7 / 3' && !compact) {
     return (
       <div className="expression">
         <div className="flex items-center gap-2 text-[13px] font-medium text-slate-300">
@@ -25,7 +25,8 @@ function CodeBlock({ code }: { code: string }) {
   }
   const parts = code.split(/(\/\/[^\n]*|\/\*.*?\*\/|"[^"]*"|\b(?:int|if|else|for)\b|\b\d+\b)/g)
   return (
-    <pre className="rounded-xl bg-slate-900 p-4 text-[13px] leading-relaxed whitespace-pre-wrap text-slate-100 sm:p-5 sm:text-[15px]">
+    <pre className={`rounded-xl bg-slate-900 text-[13px] whitespace-pre-wrap text-slate-100 ${compact
+      ? 'mt-3 px-4 py-2.5 leading-snug' : 'p-4 leading-relaxed sm:p-5 sm:text-[15px]'}`}>
       <code>{parts.map((part, i) => {
         if (i % 2 === 0) return part
         const color = part.startsWith('/') ? 'text-slate-400' : part.startsWith('"') ? 'text-teal-300'
@@ -84,16 +85,13 @@ function QuestionPanel({ question, level, answer, onPick, children }: {
 
 export function Prediction({ state: { active }, dispatch }: Props) {
   const [answer, setAnswer] = useState<string | null>(null)
-  const [missing, setMissing] = useState(false)
   return (
-    <QuestionPanel question={levels[active].initial} level={active} answer={answer} onPick={value => {
-      setMissing(false)
-      setAnswer(value)
-    }}>
-      {missing && <p role="alert" className="mt-2 text-sm text-rose-700">Choose a prediction first.</p>}
+    <QuestionPanel question={levels[active].initial} level={active} answer={answer} onPick={setAnswer}>
       <button
+        type="button"
         className="btn-primary mt-5 w-full"
-        onClick={() => answer ? dispatch({ type: 'lock', answer }) : setMissing(true)}
+        disabled={answer === null}
+        onClick={() => answer && dispatch({ type: 'lock', answer })}
       >
         <LockKeyhole size={17} /> Lock In Prediction <ArrowRight size={17} className="ml-1" />
       </button>
@@ -104,6 +102,7 @@ export function Prediction({ state: { active }, dispatch }: Props) {
 export function Reason({ state, dispatch }: Props) {
   const [reason, setReason] = useState('')
   const [other, setOther] = useState('')
+  const otherText = other.replace(/[\u200B-\u200D\uFEFF]/g, '').trim()
   const [confidence, setConfidence] = useState<Confidence | null>(null)
   const { active, session } = state
   const reasons = active === 'level1'
@@ -112,6 +111,7 @@ export function Reason({ state, dispatch }: Props) {
   return (
     <>
       <h2 className="text-2xl font-bold tracking-tight">How did you decide?</h2>
+      <CodeBlock code={levels[active].initial.code} compact />
       <p className="mt-2 text-sm text-slate-600">
         Your prediction <strong className="ml-1 text-slate-900">{session[active].initialAnswer}</strong>
       </p>
@@ -129,13 +129,13 @@ export function Reason({ state, dispatch }: Props) {
           <h3 className="mb-2 text-sm font-semibold">Confidence</h3>
           <div className="flex flex-wrap gap-2">
             {confidences.map(item => (
-              <button className="confidence" key={item.id} aria-pressed={item.id === confidence}
+              <button type="button" className="confidence" key={item.id} aria-pressed={item.id === confidence}
                 onClick={() => setConfidence(item.id)}>{item.label}</button>
             ))}
           </div>
         </div>
-        <button className="btn-primary" disabled={!reason || !confidence || (reason === 'other' && !other.trim())}
-          onClick={() => confidence && dispatch({ type: 'reason', reasonId: reason, otherReasonText: other.trim(), confidence })}>
+        <button type="button" className="btn-primary" disabled={!reason || !confidence || (reason === 'other' && !otherText)}
+          onClick={() => confidence && dispatch({ type: 'reason', reasonId: reason, otherReasonText: otherText, confidence })}>
           Continue <ArrowRight size={17} />
         </button>
       </div>
@@ -146,13 +146,18 @@ export function Reason({ state, dispatch }: Props) {
 export function Transfer({ state: { active, session }, dispatch }: Props) {
   const [answer, setAnswer] = useState<string | null>(null)
   const question = levels[active].transfer
-  const { explanationText, transferAttempts } = session[active]
+  const { transferAttempts } = session[active]
+  // Keep spaces in the live editor while saving a trimmed value to the record.
+  const [draft, setDraft] = useState(session[active].explanationText)
   return (
     <QuestionPanel question={question} level={active} answer={answer} onPick={setAnswer}>
       <label className="mt-4 block text-sm font-semibold">
-        Explain your rule in one sentence
-        <textarea className="text-field mt-2" rows={2} value={explanationText} maxLength={500}
-          onChange={e => dispatch({ type: 'explain', text: e.target.value })} />
+        Explain your rule in one sentence <span className="font-normal text-slate-500">(optional)</span>
+        <textarea className="text-field mt-2" rows={2} value={draft} maxLength={500}
+          onChange={e => {
+            setDraft(e.target.value)
+            dispatch({ type: 'explain', text: e.target.value })
+          }} />
       </label>
       {transferAttempts > 0 && (
         <p role="alert" key={transferAttempts} className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
@@ -160,7 +165,7 @@ export function Transfer({ state: { active, session }, dispatch }: Props) {
           <span><strong>Try again.</strong> {question.hint}</span>
         </p>
       )}
-      <button className="btn-primary mt-4" disabled={!answer} onClick={() => {
+      <button type="button" className="btn-primary mt-4" disabled={!answer} onClick={() => {
         dispatch({ type: 'attempt', correct: answer === question.correct })
         setAnswer(null)
       }}>
