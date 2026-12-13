@@ -2,7 +2,7 @@
 
 **ConstructEd 2026 · Understand and Diagnose**
 
-[Try the Judge demo](https://1690585071qwq-cmyk.github.io/c-lens/) · [Chinese pilot mode](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1&lang=zh)
+[Try the Judge demo](https://1690585071qwq-cmyk.github.io/c-lens/) · [Watch the demo on YouTube (1:28)](https://youtu.be/BRkLccQVcHk) · [Chinese pilot mode](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1&lang=zh)
 
 Both learners in our mini-pilot answered `2` for `7 / 3` in C. One rounded down. The other dropped the fractional part. Those rules give different answers for `-7 / 3`. How could an instructor tell which learner needed a follow-up?
 

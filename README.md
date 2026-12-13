@@ -2,7 +2,7 @@
 
 ConstructEd 2026 · Understand and Diagnose
 
-[Live demo · Judge view](https://1690585071qwq-cmyk.github.io/c-lens/) · [Pilot mode](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1) · [中文试测](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1&lang=zh) · [90s Demo Video URL]
+[Live demo · Judge view](https://1690585071qwq-cmyk.github.io/c-lens/) · [Pilot mode](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1) · [中文试测](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1&lang=zh) · [Watch the demo on YouTube (1:28)](https://youtu.be/BRkLccQVcHk)
 
 In the Judge demo, two fictional learners predict that `7 / 3` gives `2` in C. One rounds to the nearest whole number. The other moves down to the next lower number. Both get credit on a value-only quiz. Change the numerator to `8` and rounding breaks. Change the sign to `-7` and moving down breaks.
 
