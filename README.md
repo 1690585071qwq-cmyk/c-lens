@@ -4,7 +4,7 @@ ConstructEd 2026 · Understand and Diagnose
 
 [Live demo · Judge view](https://1690585071qwq-cmyk.github.io/c-lens/) · [Pilot mode](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1) · [中文试测](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1&lang=zh) · [90s Demo Video URL]
 
-Two learners predict that `7 / 3` gives `2` in C. One rounds to the nearest whole number. The other moves down to the next lower number. Both get credit on a value-only quiz. Change the numerator to `8` and rounding breaks. Change the sign to `-7` and moving down breaks.
+In the Judge demo, two fictional learners predict that `7 / 3` gives `2` in C. One rounds to the nearest whole number. The other moves down to the next lower number. Both get credit on a value-only quiz. Change the numerator to `8` and rounding breaks. Change the sign to `-7` and moving down breaks.
 
 C-Lens asks learners to predict a value, explain their reasoning and try a second problem before seeing the comparison. The follow-up helps an instructor test a hypothesis about the learner’s rule.
 
@@ -70,6 +70,17 @@ The [version 1.0 record](src/types/diagnostic.ts) includes mode, locale (`en` or
 
 The app runs in the browser without an account, backend, analytics or external API calls. It saves the record, active level, step and reason order in `localStorage`. If storage is blocked, the current session continues in memory. Export before closing the tab. No name or student ID is requested. Free text is preserved, so ask learners to omit personal details and review exports before sharing.
 
+## Mini-pilot results (n = 2)
+
+Both participants in the [Chinese mini-pilot](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1&lang=zh) answered `2` for `7 / 3`. Their anonymized session exports show why the next question mattered.
+
+| Learner | Stated rule | Follow-up | First attempt at `-19 / 5` |
+| --- | --- | --- | --- |
+| P1 · Novice | Round down (`floor`) | Predicted `-3` for `-7 / 3`, consistent with that rule. The number line showed C’s result of `-2`. | Correct (`-3`) after the lab |
+| P2 · Experienced C learner | Drop the fractional part (`truncate`) | Skipped the lab and went directly to transfer. | Correct (`-3`) on the direct route |
+
+Both learners skipped the optional explanations. The results show immediate performance on a new item. We still need written reasoning and a delayed check to assess understanding over time. See the [pilot results and next steps](DEVPOST_SUBMISSION.md#evaluation--future-roadmap-20) for all three levels and the scoring rules.
+
 ## Run locally
 
 Use Node.js 22.12+ or Node.js 24 with npm. Run these commands from the directory containing `package.json`.
@@ -88,7 +99,7 @@ npm run build
 npm run preview
 ```
 
-Vite bundles React, TypeScript, Tailwind CSS, Lucide icons and locally served fonts. The [pure routing engine](src/engine/divisionDiagnosis.ts) is separate from the [workspace transitions](src/engine/workspace.ts), [question data](src/data/levels.ts) and [lab components](src/components/labs). Vitest covers all 54 answer, reason and confidence combinations, shuffling, alignment, session transitions, storage failures and JSON export.
+Vite bundles React, TypeScript, Tailwind CSS, Lucide icons and locally served fonts. The [pure routing engine](src/engine/divisionDiagnosis.ts) is separate from the [workspace transitions](src/engine/workspace.ts), [question data](src/data/levels.ts) and [lab components](src/components/labs). All **135 Vitest tests** passed, covering the 54 answer, reason and confidence combinations, shuffling, alignment, session transitions, storage failures, localization and JSON export.
 
 ## Static deployment
 
@@ -108,8 +119,13 @@ These small simulations model selected expressions. They do not compile or execu
 - Treagust, D. F. (1988). [Development and use of diagnostic tests to evaluate students’ misconceptions in science](https://doi.org/10.1080/0950069880100204). *International Journal of Science Education, 10*(2), 159–169. The two-tier approach motivates asking for both an answer and the learner’s reason.
 - Qian, Y., & Lehman, J. (2017). [Students’ Misconceptions and Other Difficulties in Introductory Programming: A Literature Review](https://doi.org/10.1145/3077618). *ACM Transactions on Computing Education (TOCE), 18*(1), 1–24. This review motivates testing how novices interpret program behavior.
 - [Python Tutor](https://pythontutor.com/c.html) visualizes C execution step by step. C-Lens starts with a learner’s prediction and uses a small fixed set of C examples to probe the stated reasoning.
-- [SMoL Tutor](https://smol-tutor.xyz/) addresses misconceptions about programming-language behavior through short programs. Its [research paper](https://cs.brown.edu/people/sk/Publications/Papers/Published/lk-smol-tutor/paper.pdf) provides context for this design. [INSERT OBSERVED DIFFERENCE FROM HANDS-ON SMOL TUTOR REVIEW]
+
+### How C-Lens compares with SMoL Tutor
+
+[Lu and Krishnamurthi (OOPSLA 2024)](https://cs.brown.edu/people/sk/Publications/Papers/Published/lk-smol-tutor/paper.pdf) describe how [SMoL Tutor](https://smol-tutor.xyz/) teaches concepts shared across languages, including scope, mutation and closures. Their study used a Lisp-style teaching language implemented in Racket. On prediction questions, an incorrect multiple-choice answer can trigger feedback that refutes the associated misconception, followed by a similar question with a typed answer. The companion [Stacker](https://smol-tutor.xyz/stacker/) lets learners step through execution.
+
+C-Lens uses standard C11 syntax for introductory C problems. Its two-tier questions pair a locked value with a stated reason, then ask for confidence. Even a correct `2` for `7 / 3` can trigger a follow-up. Rounding to nearest leads to `8 / 3`, while rounding down leads to `-7 / 3`. C-Lens checks whether the new prediction follows the stated rule before showing the C result.
 
 ## AI Usage Disclosure
 
-OpenAI Codex used the supplied project specification to implement the diagnostic engine, user interface, illustrations, tests and documentation, and to run verification checks. Routing and scoring use explicit TypeScript rules. No AI model runs in the app or receives learner responses. The sample report is fictional. Pilot outcomes and survey results have yet to be collected.
+OpenAI Codex helped implement the diagnostic engine, user interface, illustrations and tests, run verification checks and draft the documentation. Routing and scoring use explicit TypeScript rules. No AI model runs in the app or receives learner responses from it. The sample report is fictional. The mini-pilot results come from the supplied summary of two anonymized session exports.
