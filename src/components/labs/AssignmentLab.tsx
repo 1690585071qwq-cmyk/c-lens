@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { ArrowRight, Box, GitBranch, ToggleRight } from 'lucide-react'
+import { ArrowRight, Box, CheckCircle2, Circle, GitBranch, ToggleRight } from 'lucide-react'
 import { useLocale } from '../../i18n/locale'
 
 const cases = [
   {
+    id: 'assign5',
     expression: 'if (a = 5)',
     after: 5,
     value: 5,
@@ -11,6 +12,7 @@ const cases = [
     explanationZh: '单个等号 = 把 5 赋给 a。赋值表达式的值也是 5，非零，所以进入 if 分支。',
   },
   {
+    id: 'equal5',
     expression: 'if (a == 5)',
     after: 1,
     value: 0,
@@ -18,6 +20,7 @@ const cases = [
     explanationZh: '双等号 == 比较 1 和 5 是否相等。两者不相等，比较结果为 0，a 仍然是 1。',
   },
   {
+    id: 'assign0',
     expression: 'if (a = 0)',
     after: 0,
     value: 0,
@@ -26,7 +29,12 @@ const cases = [
   },
 ]
 
-export default function AssignmentLab({ onInteract }: { onInteract: () => void }) {
+interface Props {
+  visited: readonly string[]
+  onInteract: (visit: string) => void
+}
+
+export default function AssignmentLab({ visited, onInteract }: Props) {
   const zh = useLocale() === 'zh'
   const [selected, setSelected] = useState(0)
   const { after, value, explanation, explanationZh } = cases[selected]
@@ -43,7 +51,7 @@ export default function AssignmentLab({ onInteract }: { onInteract: () => void }
         <code className="font-semibold">int a = 1;</code>{zh && ' 开始。'}
       </p>
       <div role="group" aria-label={zh ? '选择条件表达式' : 'Choose a condition'} className="mt-5 grid gap-1.5 rounded-xl bg-slate-900 p-1.5 sm:grid-cols-3">
-        {cases.map(({ expression }, index) => (
+        {cases.map(({ expression, id }, index) => (
           <button
             type="button"
             key={expression}
@@ -51,11 +59,16 @@ export default function AssignmentLab({ onInteract }: { onInteract: () => void }
             onClick={() => {
               if (index === selected) return
               setSelected(index)
-              onInteract()
+              onInteract(id)
             }}
-            className="rounded-lg py-2.5 font-mono text-sm font-semibold text-slate-200 hover:bg-slate-800 focus-visible:outline-white aria-pressed:bg-indigo-600 aria-pressed:text-white sm:text-base"
+            className="flex items-center justify-center gap-2 rounded-lg py-2.5 font-mono text-sm font-semibold text-slate-200 hover:bg-slate-800 focus-visible:outline-white aria-pressed:bg-indigo-600 aria-pressed:text-white sm:text-base"
           >
             {expression}
+            {index > 0 && (visited.includes(id) ? (
+              <span role="img" aria-label={zh ? '已查看' : 'Visited'}><CheckCircle2 size={16} className="text-emerald-300" /></span>
+            ) : (
+              <span role="img" aria-label={zh ? '未查看' : 'Not visited'}><Circle size={16} className="text-slate-400" /></span>
+            ))}
           </button>
         ))}
       </div>

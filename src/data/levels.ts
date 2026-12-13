@@ -28,17 +28,34 @@ export interface Question {
   options: string[]
 }
 
+type TransferQuestion = Question & { correct: string }
+
 export interface Level {
   title: string
   badge: 'Adaptive Diagnostic' | 'Interactive Counterexample Lab'
   initial: Question
   reasons: Choice[]
-  transfer: Question & { correct: string; feedback: string; hint: string }
+  transfer: TransferQuestion & { feedback: string; hint: string }
 }
 
 export const levelIds: LevelId[] = ['level1', 'level2', 'level3']
 
-// Vary the correct position across fixed choices. Level 1 transfer stays in numeric order.
+// Each sign rules out a different alternative to truncation. Keep both sets in numeric order.
+export const pairedTransfer: [TransferQuestion, TransferQuestion] = [
+  {
+    prompt: 'What is a / b?',
+    code: 'int a = 14, b = 5;',
+    options: ['2', '2.8', '3'],
+    correct: '2',
+  },
+  {
+    prompt: 'What is delta / steps?',
+    code: 'int delta = -17, steps = 4;',
+    options: ['-5', '-4.25', '-4', '4'],
+    correct: '-4',
+  },
+]
+
 const boundsTransferAnswer = 'Reads and writes out of bounds at scores[4]. Stopping before 4 avoids it.'
 
 export const levels: Record<LevelId, Level> = {
@@ -52,12 +69,9 @@ export const levels: Record<LevelId, Level> = {
     },
     reasons: divisionReasons,
     transfer: {
-      prompt: 'What is the value of delta / steps?',
-      code: 'int delta = -19;\nint steps = 5;\n// What is the value of: delta / steps',
-      options: ['-4', '-3.8', '-3', '3'],
-      correct: '-3',
-      hint: 'Check the operand types and which integer is closer to zero.',
-      feedback: 'Both operands are int. C drops the fractional part toward zero, so the quotient −3.8 becomes −3.',
+      ...pairedTransfer[0],
+      hint: 'Check both pairs of operand types. Which integer lies toward zero for each quotient?',
+      feedback: 'Both expressions divide two int values. C truncates toward zero, so 2.8 becomes 2 and −4.25 becomes −4.',
     },
   },
   level2: {

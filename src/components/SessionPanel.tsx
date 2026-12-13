@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, Copy, Download, X } from 'lucide-react'
+import { ArrowDown, Check, Copy, Download, X } from 'lucide-react'
 import { useLocale } from '../i18n/locale'
 import { createSampleStudentSession } from '../utils/storage'
-import { downloadSession, serializeSession } from '../utils/exportSession'
+import { copySessionJson, downloadSession, serializeSession } from '../utils/exportSession'
 import type { SessionRecord } from '../types/diagnostic'
 import type { Panel } from './Header'
 import DiagnosticReport from './DiagnosticReport'
@@ -24,17 +24,15 @@ const titles = {
 
 const exportMessages = {
   en: {
-    initial: 'Download requested. If the file didn’t save, copy the JSON below.',
-    unavailable: 'Download unavailable. You can copy the JSON below.',
-    copied: 'Session JSON copied.',
+    initial: 'Review your session, then download or copy the JSON.',
+    copied: 'Copied!',
     selected: 'The JSON is selected. Use your device’s Copy command.',
     requested: 'Download requested.',
     blocked: 'Download blocked. Use Copy JSON instead.',
   },
   zh: {
-    initial: '已请求下载。若文件未保存，请复制下方的 JSON。',
-    unavailable: '暂时无法下载。你可以复制下方的 JSON。',
-    copied: '已复制会话 JSON。',
+    initial: '请先查看会话记录，再选择下载或复制 JSON。',
+    copied: '已复制',
     selected: '已选中 JSON。请使用设备的复制功能。',
     requested: '已请求下载。',
     blocked: '下载被阻止，请点击“复制 JSON”。',
@@ -46,24 +44,17 @@ interface Props {
   session: SessionRecord
   onClose: () => void
   onReset: () => void
-  downloadStarted: boolean
 }
 
-function ExportPreview({ session, downloadStarted }: Pick<Props, 'session' | 'downloadStarted'>) {
+function ExportPreview({ session }: Pick<Props, 'session'>) {
   const locale = useLocale()
   const zh = locale === 'zh'
   const text = serializeSession(session)
   const field = useRef<HTMLTextAreaElement>(null)
-  const [message, setMessage] = useState<keyof typeof exportMessages.en>(downloadStarted ? 'initial' : 'unavailable')
+  const [message, setMessage] = useState<keyof typeof exportMessages.en>('initial')
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(text)
-      setMessage('copied')
-    } catch {
-      field.current?.select()
-      setMessage('selected')
-    }
+    if (field.current) setMessage(await copySessionJson(field.current))
   }
 
   return (
@@ -78,13 +69,17 @@ function ExportPreview({ session, downloadStarted }: Pick<Props, 'session' | 'do
         <button type="button" className="btn-outline" onClick={() => {
           setMessage(downloadSession(session) ? 'requested' : 'blocked')
         }}><Download size={16} /> {zh ? '下载 JSON' : 'Download JSON'}</button>
-        <button type="button" className="btn-primary" onClick={copy}><Copy size={16} /> {zh ? '复制 JSON' : 'Copy JSON'}</button>
+        <button type="button" className="btn-primary min-w-32" onClick={copy}>
+          {message === 'copied'
+            ? <><Check size={16} /> {exportMessages[locale].copied}</>
+            : <><Copy size={16} /> {zh ? '复制 JSON' : 'Copy JSON'}</>}
+        </button>
       </div>
     </>
   )
 }
 
-export default function SessionPanel({ panel, session, onClose, onReset, downloadStarted }: Props) {
+export default function SessionPanel({ panel, session, onClose, onReset }: Props) {
   const locale = useLocale()
   const zh = locale === 'zh'
   const dialog = useRef<HTMLDialogElement>(null)
@@ -119,7 +114,7 @@ export default function SessionPanel({ panel, session, onClose, onReset, downloa
       </div>
       <div className="panel-body p-5 sm:p-7" ref={content}>
         {report && <DiagnosticReport session={record} sample={panel === 'sample'} />}
-        {panel === 'export' && <ExportPreview session={record} downloadStarted={downloadStarted} />}
+        {panel === 'export' && <ExportPreview session={record} />}
         {panel === 'reset' && (
           <>
             <p className="text-sm leading-relaxed text-slate-600">

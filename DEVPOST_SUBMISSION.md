@@ -25,7 +25,9 @@ The Level 1 **Value × Reason** matrix selects a small change that makes the lea
 | `3` by moving up | `8 / 3` | C gives `2` for both positive quotients. |
 | `2.33` by keeping the fraction | `7 / 2` | Changing the first operand to `7.0` changes the result from `3` to `3.5`. |
 
-A learner who chose `3` but said they dropped the fractional part sees that the rule would give `2`. They can revise or keep the mismatch and compare operand types. Guesses and open-ended reasons also take that comparison without receiving a misconception label. A consistent C answer and rule go straight to an unseen transfer item.
+A learner who chose `3` but said they dropped the fractional part sees that the rule would give `2`. They can revise or keep the mismatch and compare operand types. Guesses and open-ended reasons also take that comparison without receiving a misconception label. A consistent C answer and rule go straight to transfer.
+
+**Why ask for two answers?** A positive quotient alone lets rounding down pass. A negative quotient alone lets rounding up pass. Version 1.1 pairs `14 / 5` with `-17 / 4`. Rounding to nearest or up gives `3` on the first item. Rounding down gives `-5` on the second. Keeping fractions gives `2.8` and `-4.25`. Only truncation toward zero gives `2` and `-4` among these five rules applied consistently. The learner must get both right in one submission.
 
 The design draws on Treagust’s two-tier diagnostic approach and Qian and Lehman’s review of introductory programming misconceptions. [Python Tutor](https://pythontutor.com/c.html) illustrates program execution. See the [literature and prior-art notes](README.md#prior-art--literature-grounding).
 
@@ -37,18 +39,20 @@ C-Lens asks for a reason and confidence even when the value is correct. For `7 /
 
 The prototype runs entirely in the browser with Vite, React, TypeScript, Tailwind CSS and Lucide icons. The diagnostic engine is separate from the lesson data, React components and session storage.
 
-Level 1 adapts to the learner’s response. Levels 2 and 3 are **Interactive Counterexample Labs**. Both show the learner’s original prediction and require an interaction before transfer. Switching between assignment and equality updates memory, condition value and branch together. The array lab distinguishes forming a pointer before the array from dereferencing a one-past-the-end pointer. Each action halts the simulation.
+Level 1 adapts to the learner’s response. Levels 2 and 3 are **Interactive Counterexample Labs**. Both show the original prediction. Level 2 requires inspecting both `if (a == 5)` and `if (a = 0)`. Both take the `else` branch, but only the assignment changes `a`. In Level 3, learners must select at least one boundary. They can then compare `arr[-1]` and `arr[5]` without resetting. Writes stay disabled until reset.
 
-In Judge mode, try both spotlight rules and select **Preview Sample Report**. Those previews leave the learner’s record untouched. The separate `?pilot=1` mode removes both previews. **EN / 中文** switches languages while preserving progress. **Export Session JSON** records the locale and keeps the same answer values and diagnostic IDs in both languages. Between learners, confirm **Reset Demo** to clear the active mode’s saved record. The app requests no account, name or student ID. Learners should leave identifying details out of written responses.
+In Judge mode, try both spotlight rules and select **Preview Sample Report**. Those previews leave the learner’s record untouched. The separate `?pilot=1` mode removes both previews. **EN / 中文** switches languages while preserving progress. Between learners, confirm **Reset Demo** to clear the active mode’s saved record.
+
+**Export Session JSON** opens a preview with explicit download and copy controls. Schema 1.1 keeps the first revised mismatch in `initialMismatchSnapshot`, each submitted answer or pair in `transferHistory`, and the conditions or indices explored in `labVisitedStates`. Answer values and diagnostic IDs stay consistent across languages. The app requests no account, name or student ID. Learners should leave identifying details out of written responses.
 
 ### Automated QA
 
-**135/135 Vitest tests passed.** The suite covers all 54 Level 1 combinations of answer, reason and confidence, plus shuffling, prediction alignment, retries, storage, localization and JSON export.
+**171/171 Vitest tests passed**, including all 54 Level 1 combinations of answer, reason and confidence. The suite checks paired transfer, baseline exclusions, lab requirements, migration from 1.0 and the bilingual JSON export flow.
 
 A separate adversarial browser check used **five simulated personas** in isolated headless Microsoft Edge sessions driven by Playwright at 1280×720 and 390×844. The checks identified eight P0/P1 issues and verified the fixes. The final browser pass reported no console errors or failed network requests.
 
 - We varied correct-option positions and balanced choice lengths to reduce unintended clues.
-- A transfer with at least one attempt and no correct answer now exports as `attempted_unsolved`. If the learner took the lab, the item stays in the post-lab denominator.
+- A transfer with at least one attempt and no correct answer exports as `attempted_unsolved`. Eligible unfinished attempts stay in the remediation denominator.
 - We clarified how C handles integer division, array pointer boundaries and assignment in conditions under [C11 §§6.5.5, 6.5.6 and 6.5.16](README.md#c-semantics).
 
 ### AI Usage Disclosure
@@ -59,7 +63,7 @@ OpenAI Codex helped implement the supplied design, produce the interface and ill
 
 ### Small-scale pilot validation (n = 2)
 
-Two learners used Simplified Chinese pilot mode (`?pilot=1&lang=zh`). The following results summarize their anonymized JSON exports. The pilot tested whether the app could distinguish two routes from the same initial answer. Two sessions cannot establish how common a misconception is or whether a learner retained a correction.
+Two learners used Simplified Chinese pilot mode (`?pilot=1&lang=zh`). Their [P1](pilot-data/p1-pilot-zh.json) and [P2](pilot-data/p2-pilot-zh.json) exports come from **schema 1.0**, with a single Level 1 transfer item, `-19 / 5`. The sessions illustrate two routes from the same initial answer. They cannot establish prevalence or retention.
 
 **P1 · Novice.** P1 chose `2` for `7 / 3`, selected `floor` and reported `somewhat_sure`. On `-7 / 3`, P1 predicted `-3`. That prediction followed the stated rule exactly. The number line showed why C gives `-2`. On the new expression `-19 / 5`, P1 chose the correct `-3` on the first attempt.
 
@@ -67,8 +71,8 @@ Two learners used Simplified Chinese pilot mode (`?pilot=1&lang=zh`). The follow
 
 | Lab | P1’s initial response | P2’s initial response | Transfer result |
 | --- | --- | --- | --- |
-| Assignment · `if (a = 5)` | `No match, a = 1` with `compare`, `guessing` | Correct, `certain` | Both got `if (x = -2)` right on the first try after the lab. |
-| Array bounds · `arr[5] = 99` | `Grows the array to hold 6 elements` with `checked`, `guessing` | Correct, `certain` | Both identified the out-of-bounds access at `scores[4]` on the first try after the lab. |
+| Assignment · `if (a = 5)` | `No match, a = 1` with `compare`, `guessing` | `Match, a = 5` with `store`, `certain` | Both got `if (x = -2)` right on the first try after the lab. |
+| Array bounds · `arr[5] = 99` | `Grows the array to hold 6 elements` with `checked`, `guessing` | Undefined behavior with `outside`, `certain` | Both identified the out-of-bounds access at `scores[4]` on the first try after the lab. |
 
 ### What the counts mean
 
@@ -76,16 +80,36 @@ Two learners used Simplified Chinese pilot mode (`?pilot=1&lang=zh`). The follow
 | --- | --- | --- |
 | Correct value with a non-C rule | **1/2** | P1 chose `floor`. P2 chose `truncate`. |
 | Rule-Prediction Alignment | **1/1 (100%)** | P1’s prediction matched `floor` (`counterexampleAlignedWithRule = true`). P2 had no counterexample and was excluded. |
-| Same-cohort Post-Lab First-Try Transfer | **1/1 (100%)** | Only P1 answered `2` with a non-C rule. P1 solved `-19 / 5` on the first try. |
+| Same-cohort first-try transfer on the 1.0 item | **1/1 (100%)** | Only P1 answered `2` with a non-C rule. P1 solved `-19 / 5` on the first try. |
 
-Alignment checks whether the stated rule predicts the next answer. Establishing diagnostic accuracy would require an independent assessment of the learner’s reasoning. For same-cohort transfer, we count everyone with `initialAnswer = "2"` and `routeClassification = "consistent_misconception"`, including anyone who retries, stops or skips transfer.
+Alignment checks whether the stated rule predicts the next answer. Establishing diagnostic accuracy would require an independent assessment of the learner’s reasoning.
 
-Across all three levels, P1 had **3/3 Post-Lab First Try**. P2 had **2/2 Post-Lab First Try** and **1/1 Direct First Try**. The individual report includes unfinished post-lab attempts and excludes unattempted items and direct transfers. A direct first-try success exports as `post_lab_first_try` paired with `none_go_transfer`.
+### How the pilot changed the prototype
 
-### What we will change
+The earlier report counted P2’s correct assignment and array responses alongside remediation attempts. Under 1.1, a correct initial answer with the matching reason and **Certain** confidence on either level establishes a correct baseline. A first-try transfer success there displays **Baseline Correct**.
 
-**Both learners (2/2) skipped the optional one-sentence explanation on all three levels.** That left written evidence for **0/2 learners**. Each scored 0 out of 2 on the Level 1 rubric for a blank response. A partial rule earns 1 point. A full explanation earns 2 by connecting the two `int` operands to truncation toward zero, which turns `-3.8` into `-3`. The correct selections alone cannot tell us how either learner reached the transfer answer.
+The **Post-Lab Remediation First-Try** metric counts first-try successes out of eligible levels attempted, including unfinished attempts. It excludes direct and baseline-correct levels. Reclassifying the same historical outcomes gives P1 **3/3 Post-Lab Remediation First-Try** and P2 **1/1 Direct First Try** plus **2/2 Baseline Correct**. P2 had no eligible remediation attempts.
 
-P1’s array answer illustrates the gap. Predicting that the array grows conflicts with the selected reason `checked`, which says C would stop the write safely. P1 marked the choice as a guess. A short explanation could help an instructor interpret that pairing.
+The old negative item let both truncation and rounding up produce `-3`. This motivated the new pair. Neither participant took it. The archived traces also lack visit histories, so we cannot tell whether either learner inspected both conditions or tried an array boundary. Version 1.1 requires those interactions and records them. [Archive notes](pilot-data/README.md) explain what migration preserves.
 
-In the next classroom pilot, we will prompt **20–30 CS1 learners** for a short phrase explaining their choice and track how many respond. One week later, learners will try a new, structurally similar item before receiving feedback so we can compare immediate transfer with retention.
+**Both learners skipped every optional explanation.** That left written evidence for 0/2 learners. Each blank scores 0 for missing evidence. P1’s prediction that the array grows conflicted with the selected reason `checked`, which predicts a safe stop. P1 reported guessing. An explanation could help an instructor interpret this pairing.
+
+### Planned classroom study and criteria for rejecting claims
+
+We will invite **20–30 CS1 learners** to explain each transfer choice briefly and track response rates. A human reviewer will score the explanations separately from answer accuracy.
+
+| Level | 0 points | 1 point | 2 points |
+| --- | --- | --- | --- |
+| Integer division | Missing, incorrect or circular | Mentions dropping the fraction but omits the operand types or direction for negatives | Explains that `int / int` truncates toward zero, so `2.8 → 2` and `-4.25 → -4` |
+| Assignment | Missing, incorrect or circular | Explains either the stored value or the branch | Explains that `x = -2` stores `-2` and yields a nonzero value, so the `if` branch runs |
+| Array bounds | Missing, incorrect or circular | Identifies the invalid index but omits the access or fix | Explains that `i <= 4` reaches `scores[4]`, where `+=` attempts an out-of-bounds read and write, and that `i < 4` avoids it |
+
+We set the following thresholds before the planned study. The subgroup consists of learners who answer `2` on `7 / 3` with `routeClassification = "consistent_misconception"`. If fewer than five have a scorable counterexample prediction, the subgroup findings will be **inconclusive**. Otherwise we will reject each claim for this study if its rate falls below its threshold.
+
+| Claim to test | Planned minimum | How we will measure it |
+| --- | ---: | --- |
+| The stated rule predicts the next answer | 80% | Aligned predictions among subgroup members with a Boolean alignment result |
+| Learners apply the rule immediately | 70% | Both parts correct on the first submission, across the full subgroup |
+| Learners apply the rule after one week | 60% | Both parts of an unseen positive and negative pair correct before feedback, across the same original subgroup |
+
+For both transfer rates, missing submissions count as no demonstrated success. We will report follow-up participation and attrition explicitly. These are planned decision criteria. The two earlier sessions do not test them.

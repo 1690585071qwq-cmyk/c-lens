@@ -1,4 +1,4 @@
-import { divisionReasons } from '../data/levels'
+import { divisionReasons, levels, pairedTransfer } from '../data/levels'
 import type {
   Confidence, DivisionReasonId, DivisionRecord, LevelId, LevelRecord, Locale, SessionRecord,
 } from '../types/diagnostic'
@@ -11,7 +11,6 @@ export interface Workspace {
   active: LevelId
   stages: Record<LevelId, Stage>
   reasonOrder: DivisionReasonId[]
-  labInteracted: { level2: boolean; level3: boolean }
 }
 
 export type Action =
@@ -22,10 +21,43 @@ export type Action =
   | { type: 'revise' }
   | { type: 'keep' }
   | { type: 'reveal'; answer: string }
-  | { type: 'interact' }
+  | { type: 'interact'; visit: string }
   | { type: 'transfer' }
   | { type: 'explain'; text: string }
-  | { type: 'attempt'; correct: boolean }
+  | { type: 'attempt'; answer: string }
+
+type LabId = 'level2' | 'level3'
+
+export function isLabState(id: LabId, visit: string): boolean {
+  return id === 'level2'
+    ? ['assign5', 'equal5', 'assign0'].includes(visit)
+    : /^arr\[(?:-1|[0-5])\]$/.test(visit)
+}
+
+export function hasCompletedLab(id: LabId, visited: readonly string[]): boolean {
+  return id === 'level2'
+    ? visited.includes('equal5') && visited.includes('assign0')
+    : visited.includes('arr[-1]') || visited.includes('arr[5]')
+}
+
+export function isBaselineCorrect(id: LevelId, record: LevelRecord): boolean {
+  if (record.confidence !== 'certain') return false
+  if (id === 'level2') return record.initialAnswer === 'Match, a = 5' && record.reasonId === 'store'
+  return id === 'level3' && record.initialAnswer === 'Undefined behavior (no guaranteed outcome)' &&
+    record.reasonId === 'outside'
+}
+
+// Reject incomplete or invalid submissions without recording them as wrong answers.
+export function scoreTransfer(id: LevelId, answer: string): boolean | null {
+  if (id === 'level1') {
+    const choices = answer.split(' | ')
+    if (choices.length !== pairedTransfer.length ||
+        pairedTransfer.some((part, i) => !part.options.includes(choices[i]))) return null
+    return pairedTransfer.every((part, i) => choices[i] === part.correct)
+  }
+  const { options, correct } = levels[id].transfer
+  return options.includes(answer) ? answer === correct : null
+}
 
 function emptyLevel() {
   return {
@@ -34,6 +66,7 @@ function emptyLevel() {
     otherReasonText: '',
     confidence: null,
     transferAttempts: 0,
+    transferHistory: [],
     transferOutcome: 'not_started',
     explanationText: '',
   } satisfies LevelRecord
@@ -44,6 +77,7 @@ function emptyDivision(): DivisionRecord {
     ...emptyLevel(),
     routeClassification: null,
     mismatchClarified: false,
+    initialMismatchSnapshot: null,
     counterexampleId: null,
     counterexamplePrediction: null,
     counterexampleAlignedWithRule: null,
@@ -55,15 +89,14 @@ export function createWorkspace(mode: SessionRecord['mode'], locale: Locale = 'e
     active: 'level1',
     stages: { level1: 'predict', level2: 'predict', level3: 'predict' },
     reasonOrder: shuffleDivisionReasons(divisionReasons).map(reason => reason.id),
-    labInteracted: { level2: false, level3: false },
     session: {
-      schemaVersion: '1.0',
+      schemaVersion: '1.1',
       mode,
       locale,
       startedAt: new Date().toISOString(),
       level1: emptyDivision(),
-      level2: emptyLevel(),
-      level3: emptyLevel(),
+      level2: { ...emptyLevel(), labVisitedStates: [] },
+      level3: { ...emptyLevel(), labVisitedStates: [] },
     },
   }
 }
@@ -77,10 +110,6 @@ export function reduceWorkspace(state: Workspace, action: Action): Workspace {
   if (action.type === 'switch') return action.level === active ? state : { ...state, active: action.level }
 
   let stage = state.stages[active]
-  if (action.type === 'interact') {
-    if (active === 'level1' || stage !== 'lab' || state.labInteracted[active]) return state
-    return { ...state, labInteracted: { ...state.labInteracted, [active]: true } }
-  }
 
   // Copy only the active record. The other two levels keep their progress and identity.
   const session = { ...state.session, [active]: { ...state.session[active] } }
@@ -108,11 +137,20 @@ export function reduceWorkspace(state: Workspace, action: Action): Workspace {
       }
       break
     }
-    case 'revise':
+    case 'revise': {
       if (active !== 'level1' || stage !== 'mismatch') return state
-      session.level1 = emptyDivision()
+      const { initialAnswer, reasonId, confidence } = division
+      if (!initialAnswer || !reasonId || !confidence) return state
+      const { expectedValueByRule } = evaluateLevel1(initialAnswer, reasonId, confidence)
+      if (!expectedValueByRule) return state
+      session.level1 = {
+        ...emptyDivision(),
+        initialMismatchSnapshot: division.initialMismatchSnapshot ??
+          { answer: initialAnswer, reasonId, confidence, expectedValueByRule },
+      }
       stage = 'predict'
       break
+    }
     case 'keep':
       if (active !== 'level1' || stage !== 'mismatch') return state
       division.mismatchClarified = true
@@ -130,9 +168,17 @@ export function reduceWorkspace(state: Workspace, action: Action): Workspace {
       )
       break
     }
+    case 'interact': {
+      if (active === 'level1' || stage !== 'lab' || !isLabState(active, action.visit)) return state
+      const visits = session[active].labVisitedStates
+      if (visits.includes(action.visit)) return state
+      session[active].labVisitedStates = [...visits, action.visit]
+      break
+    }
     case 'transfer':
       if (stage !== 'lab') return state
-      if (active === 'level1' ? division.counterexamplePrediction === null : !state.labInteracted[active]) return state
+      if (active === 'level1' ? division.counterexamplePrediction === null
+        : !hasCompletedLab(active, session[active].labVisitedStates)) return state
       stage = 'transfer'
       break
     case 'explain': {
@@ -141,16 +187,20 @@ export function reduceWorkspace(state: Workspace, action: Action): Workspace {
       current.explanationText = text
       break
     }
-    case 'attempt':
+    case 'attempt': {
       if (stage !== 'transfer') return state
+      const correct = scoreTransfer(active, action.answer)
+      if (correct === null) return state
+      current.transferHistory = [...current.transferHistory, action.answer]
       current.transferAttempts++
-      if (action.correct) {
+      if (correct) {
         current.transferOutcome = current.transferAttempts === 1 ? 'post_lab_first_try' : 'solved_after_retry'
         stage = 'complete'
       } else {
         current.transferOutcome = 'attempted_unsolved'
       }
       break
+    }
   }
 
   return { ...state, session, stages: { ...state.stages, [active]: stage } }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DivisionAnswer, DivisionReasonId } from '../types/diagnostic'
+import { scoreTransfer } from './workspace'
 import {
   checkCounterexampleAlignment,
   evaluateLevel1,
@@ -10,6 +11,28 @@ const answers: DivisionAnswer[] = ['2', '2.33', '3']
 const rules: Exclude<DivisionReasonId, 'other'>[] = [
   'truncate', 'round', 'floor', 'ceil', 'decimal',
 ]
+
+describe('paired transfer truth table', () => {
+  const applyRule = {
+    truncate: Math.trunc,
+    round: Math.round,
+    floor: Math.floor,
+    ceil: Math.ceil,
+    decimal: (quotient: number) => quotient,
+  }
+
+  it.each([
+    ['truncate', '2', '-4'],
+    ['round', '3', '-4'],
+    ['floor', '2', '-5'],
+    ['ceil', '3', '-4'],
+    ['decimal', '2.8', '-4.25'],
+  ] as const)('tests %s consistently on 14 / 5 and -17 / 4', (rule, positive, negative) => {
+    const predicted = [14 / 5, -17 / 4].map(value => String(applyRule[rule](value)))
+    expect(predicted).toEqual([positive, negative])
+    expect(scoreTransfer('level1', predicted.join(' | '))).toBe(rule === 'truncate')
+  })
+})
 
 describe('evaluateLevel1', () => {
   for (const confidence of ['somewhat_sure', 'certain'] as const) {

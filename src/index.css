@@ -122,8 +122,6 @@
   .pick[aria-pressed="true"] .radio-dot { @apply border-[5px] border-indigo-600; }
   .numeric-options { @apply grid grow grid-cols-3 gap-3; }
   .numeric-options .pick { @apply min-h-16 justify-center px-2 text-[21px] font-semibold; }
-  .transfer-options { @apply grid-cols-4 gap-2; }
-  .transfer-options .pick { @apply min-h-12 gap-1.5 text-base; }
   .confidence { @apply rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-medium hover:border-indigo-400; }
 }
 
@@ -181,7 +179,6 @@
   .question-panel { gap: 24px; grid-template-columns: 1fr 1fr; }
   .card-content { padding: 24px; }
   .card-heading { padding-inline: 24px; }
-  .transfer-options { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 767px) {
   .header-content { min-height: 60px; gap: 8px; padding-block: 9px; }

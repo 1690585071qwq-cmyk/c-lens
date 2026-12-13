@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0",
+  "mode": "pilot",
+  "locale": "zh",
+  "startedAt": "2026-12-13T12:54:39.552Z",
+  "level1": {
+    "initialAnswer": "2",
+    "reasonId": "truncate",
+    "otherReasonText": "",
+    "confidence": "certain",
+    "transferAttempts": 1,
+    "transferOutcome": "post_lab_first_try",
+    "explanationText": "",
+    "routeClassification": "consistent_correct_rule",
+    "mismatchClarified": false,
+    "counterexampleId": "none_go_transfer",
+    "counterexamplePrediction": null,
+    "counterexampleAlignedWithRule": null
+  },
+  "level2": {
+    "initialAnswer": "Match, a = 5",
+    "reasonId": "store",
+    "otherReasonText": "",
+    "confidence": "certain",
+    "transferAttempts": 1,
+    "transferOutcome": "post_lab_first_try",
+    "explanationText": ""
+  },
+  "level3": {
+    "initialAnswer": "Undefined behavior (no guaranteed outcome)",
+    "reasonId": "outside",
+    "otherReasonText": "",
+    "confidence": "certain",
+    "transferAttempts": 1,
+    "transferOutcome": "post_lab_first_try",
+    "explanationText": ""
+  }
+}

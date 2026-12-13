@@ -4,7 +4,6 @@ import Header, { type Panel } from './components/Header'
 import JudgeSpotlight from './components/JudgeSpotlight'
 import LevelCard from './components/LevelCard'
 import SessionPanel from './components/SessionPanel'
-import { downloadSession } from './utils/exportSession'
 import { clearWorkspace, loadWorkspace, saveWorkspace } from './utils/storage'
 import { levelIds } from './data/levels'
 import { getLevel } from './i18n/levels'
@@ -22,7 +21,6 @@ export default function App() {
   const zh = locale === 'zh'
   const [panel, setPanel] = useState<Panel | null>(null)
   const [saved, setSaved] = useState(true)
-  const [downloadStarted, setDownloadStarted] = useState(false)
 
   useEffect(() => {
     document.documentElement.lang = zh ? 'zh-Hans' : 'en'
@@ -40,11 +38,6 @@ export default function App() {
     setSaved(saveWorkspace(next))
   }
 
-  function openPanel(next: Panel) {
-    if (next === 'export') setDownloadStarted(downloadSession(state.session))
-    setPanel(next)
-  }
-
   function toggleLocale() {
     const next = zh ? 'en' : 'zh'
     window.history.replaceState(window.history.state, '', localeUrl(window.location.href, next))
@@ -55,7 +48,7 @@ export default function App() {
 
   return (
     <LocaleContext.Provider value={locale}>
-      <Header pilot={pilot} onOpen={openPanel} onToggleLocale={toggleLocale} />
+      <Header pilot={pilot} onOpen={setPanel} onToggleLocale={toggleLocale} />
       <main className="workspace" key={state.session.startedAt}>
         {!pilot && <JudgeSpotlight />}
         <div className="level-nav">
@@ -86,7 +79,7 @@ export default function App() {
         )}
       </main>
       {panel && (
-        <SessionPanel panel={panel} session={state.session} downloadStarted={downloadStarted}
+        <SessionPanel panel={panel} session={state.session}
           onClose={() => setPanel(null)} onReset={() => {
             setSaved(clearWorkspace(mode))
             setState(createWorkspace(mode, locale))

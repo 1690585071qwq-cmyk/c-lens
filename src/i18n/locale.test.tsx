@@ -7,7 +7,7 @@ import DivisionCounterexample from '../components/labs/DivisionCounterexample'
 import { levelIds, levels } from '../data/levels'
 import { createWorkspace, reduceWorkspace } from '../engine/workspace'
 import { createSampleStudentSession } from '../utils/storage'
-import { getLevel, optionLabel } from './levels'
+import { getLevel, getPairedTransfer, optionLabel } from './levels'
 import { LocaleContext, localeUrl, parseLocale } from './locale'
 
 describe('Language selection', () => {
@@ -44,11 +44,15 @@ describe('Language selection', () => {
 })
 
 describe('Chinese diagnostics', () => {
-  it.each(levelIds)('localizes %s without changing C snippets, order, answers or IDs', id => {
+  it.each(levelIds)('localizes %s without changing executable C, order, answers or IDs', id => {
     const en = levels[id]
     const zh = getLevel(id, 'zh')
     for (const step of ['initial', 'transfer'] as const) {
-      expect(zh[step].code).toBe(en[step].code)
+      const comments = /\/\/[^\n]*|\/\*.*?\*\//g
+      expect(zh[step].code.replace(comments, '')).toBe(en[step].code.replace(comments, ''))
+      for (const comment of zh[step].code.match(comments) ?? []) {
+        expect(comment).toMatch(/\p{Script=Han}/u)
+      }
       expect(zh[step].options).toEqual(en[step].options)
       for (const option of en[step].options) {
         expect(optionLabel(option, 'en')).toBe(option)
@@ -59,6 +63,42 @@ describe('Chinese diagnostics', () => {
     expect(zh.transfer.correct).toBe(en.transfer.correct)
     expect(zh.reasons.map(r => r.id)).toEqual(en.reasons.map(r => r.id))
     expect(zh.reasons.every(r => /\p{Script=Han}/u.test(r.label))).toBe(true)
+  })
+
+  it('labels both Level 2 branches in Chinese without changing the English example', () => {
+    const zh = getLevel('level2', 'zh').transfer.code
+    expect(zh).toContain('/* if 分支 */')
+    expect(zh).toContain('/* else 分支 */')
+    expect(zh).not.toContain('branch')
+    expect(levels.level2.transfer.code).toContain('/* if branch */')
+  })
+
+  it.each(['en', 'zh'] as const)('shows both transfer parts together with one optional explanation in %s', locale => {
+    const zh = locale === 'zh'
+    const parts = getPairedTransfer(locale)
+    expect(parts.map(part => part.options)).toEqual([['2', '2.8', '3'], ['-5', '-4.25', '-4', '4']])
+    expect(parts.map(part => part.correct)).toEqual(['2', '-4'])
+    const locked = reduceWorkspace(createWorkspace('pilot', locale), { type: 'lock', answer: '2' })
+    const ready = reduceWorkspace(locked, {
+      type: 'reason', reasonId: 'truncate', confidence: 'certain', otherReasonText: '',
+    })
+    const html = renderToStaticMarkup(
+      <LocaleContext.Provider value={locale}>
+        <LevelCard state={ready} dispatch={() => {}} openReport={() => {}} />
+      </LocaleContext.Provider>,
+    )
+    const visible = html.replace(/<[^>]*>/g, '')
+    expect(visible).toContain('int a = 14, b = 5;')
+    expect(visible).toContain('int delta = -17, steps = 4;')
+    expect(visible).toContain(zh ? 'a / b 的值是多少？' : 'What is a / b?')
+    expect(visible).toContain(zh ? 'delta / steps 的值是多少？' : 'What is delta / steps?')
+    expect(visible).not.toMatch(/toward zero|向零截断/)
+    const buttons = [...html.matchAll(/<button[^>]*aria-pressed="false"[^>]*>.*?<code>(.*?)<\/code><\/button>/g)]
+    expect(buttons.map(match => match[1])).toEqual(parts.flatMap(part => part.options))
+    expect(html.match(/<textarea/g)).toHaveLength(1)
+    expect(visible).toContain(zh ? '（选填）' : '(optional)')
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>/)
+    expect(visible).toContain(zh ? '检查答案' : 'Check Answers')
   })
 
   it('keeps the tab neutral and the shuffled reasons colloquial with Other last', () => {
@@ -123,7 +163,7 @@ describe('Chinese diagnostics', () => {
     const html = renderToStaticMarkup(
       <LocaleContext.Provider value="zh"><DiagnosticReport session={session} sample={false} /></LocaleContext.Provider>,
     )
-    expect(html).toContain('实验后迁移题首答正确率')
+    expect(html).toContain('补救实验后迁移题首答正确率')
     expect(html).toContain('2 / 3')
     expect(html).toContain('输出 No match，a = 1')
     expect(html).toContain('My own note 原文')

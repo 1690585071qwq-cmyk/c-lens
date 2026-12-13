@@ -32,6 +32,7 @@ export interface LevelRecord<Answer extends string = string, Reason extends stri
   otherReasonText: string
   confidence: Confidence | null
   transferAttempts: number
+  transferHistory: string[]
   transferOutcome: TransferOutcome
   explanationText: string
 }
@@ -39,17 +40,27 @@ export interface LevelRecord<Answer extends string = string, Reason extends stri
 export interface DivisionRecord extends LevelRecord<DivisionAnswer, DivisionReasonId> {
   routeClassification: DivisionClassification | null
   mismatchClarified: boolean
+  initialMismatchSnapshot: {
+    answer: DivisionAnswer
+    reasonId: DivisionReasonId
+    confidence: Confidence
+    expectedValueByRule: DivisionAnswer
+  } | null
   counterexampleId: DivisionCounterexampleId | null
   counterexamplePrediction: string | null
   counterexampleAlignedWithRule: boolean | null
 }
 
+export interface LabRecord extends LevelRecord {
+  labVisitedStates: string[]
+}
+
 export interface SessionRecord {
-  schemaVersion: '1.0'
+  schemaVersion: '1.1'
   mode: 'default' | 'pilot'
   locale: Locale
   startedAt: string
   level1: DivisionRecord
-  level2: LevelRecord
-  level3: LevelRecord
+  level2: LabRecord
+  level3: LabRecord
 }

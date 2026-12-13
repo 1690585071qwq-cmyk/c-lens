@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0",
+  "mode": "pilot",
+  "startedAt": "2026-12-13T08:09:15.041Z",
+  "level1": {
+    "initialAnswer": "2",
+    "reasonId": "floor",
+    "otherReasonText": "",
+    "confidence": "somewhat_sure",
+    "transferAttempts": 1,
+    "transferOutcome": "post_lab_first_try",
+    "explanationText": "",
+    "routeClassification": "consistent_misconception",
+    "mismatchClarified": false,
+    "counterexampleId": "neg_seven_div_three",
+    "counterexamplePrediction": "-3",
+    "counterexampleAlignedWithRule": true
+  },
+  "level2": {
+    "initialAnswer": "No match, a = 1",
+    "reasonId": "compare",
+    "otherReasonText": "",
+    "confidence": "guessing",
+    "transferAttempts": 1,
+    "transferOutcome": "post_lab_first_try",
+    "explanationText": ""
+  },
+  "level3": {
+    "initialAnswer": "Grows the array to hold 6 elements",
+    "reasonId": "checked",
+    "otherReasonText": "",
+    "confidence": "guessing",
+    "transferAttempts": 1,
+    "transferOutcome": "post_lab_first_try",
+    "explanationText": ""
+  },
+  "locale": "zh"
+}

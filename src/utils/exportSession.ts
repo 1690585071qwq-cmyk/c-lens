@@ -4,6 +4,16 @@ export function serializeSession(session: SessionRecord): string {
   return JSON.stringify(session, null, 2)
 }
 
+export async function copySessionJson(field: Pick<HTMLTextAreaElement, 'value' | 'select'>): Promise<'copied' | 'selected'> {
+  try {
+    await navigator.clipboard.writeText(field.value)
+    return 'copied'
+  } catch {
+    field.select()
+    return 'selected'
+  }
+}
+
 // Some browsers silently discard a download. The UI always offers the same JSON for copying.
 export function downloadSession(session: SessionRecord): boolean {
   let url: string | undefined

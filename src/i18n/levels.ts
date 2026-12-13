@@ -1,7 +1,7 @@
-import { confidences, levels, type Choice, type Level } from '../data/levels'
+import { confidences, levels, pairedTransfer, type Choice, type Level } from '../data/levels'
 import type { Confidence, DivisionReasonId, LevelId, Locale } from '../types/diagnostic'
 
-// Only labels change. Keep the same values, order and C snippets for scoring and exports.
+// Translate display text and comments only. Keep C tokens and scoring values unchanged.
 const zhOptions = new Map([
   ['No match, a = 1', '输出 No match，a = 1'],
   ['Match, a = 5', '输出 Match，a = 5'],
@@ -38,6 +38,15 @@ export function getConfidences(locale: Locale) {
   return locale === 'zh' ? zhConfidences : confidences
 }
 
+const zhPairedTransfer: typeof pairedTransfer = [
+  { ...pairedTransfer[0], prompt: 'a / b 的值是多少？' },
+  { ...pairedTransfer[1], prompt: 'delta / steps 的值是多少？' },
+]
+
+export function getPairedTransfer(locale: Locale) {
+  return locale === 'zh' ? zhPairedTransfer : pairedTransfer
+}
+
 const other = '其他（写下你的想法）…'
 const labBadge = '交互式反例实验'
 type DisplayLevel = Omit<Level, 'badge'> & { badge: string }
@@ -57,9 +66,9 @@ const zhLevels: Record<LevelId, DisplayLevel> = {
     } satisfies Record<DivisionReasonId, string>),
     transfer: {
       ...levels.level1.transfer,
-      prompt: 'delta / steps 的值是多少？',
-      hint: '看看两个操作数的类型，再想想哪个整数更接近零。',
-      feedback: '两个操作数都是 int。C 会把商向零截断，去掉小数部分，所以 −3.8 变成 −3。',
+      prompt: zhPairedTransfer[0].prompt,
+      hint: '看看两道题的操作数类型。两个商分别朝零的方向取整，会得到什么结果？',
+      feedback: '两道题的操作数都是 int。C 会把商向零截断，所以 2.8 变成 2，−4.25 变成 −4。',
     },
   },
   level2: {
@@ -76,6 +85,7 @@ const zhLevels: Record<LevelId, DisplayLevel> = {
     transfer: {
       ...levels.level2.transfer,
       prompt: '会执行哪个分支？x 最后的值是多少？',
+      code: levels.level2.transfer.code.replace('/* if branch */', '/* if 分支 */').replace('/* else branch */', '/* else 分支 */'),
       hint: '看看单个 = 把什么值存入了 x，再判断条件的值是否为零。',
       feedback: '赋值操作把 −2 存入 x。赋值表达式的值非零，所以进入 if 分支。',
     },

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import p1 from '../../pilot-data/p1-pilot-zh.json'
+import p2 from '../../pilot-data/p2-pilot-zh.json'
 import { createWorkspace, reduceWorkspace, type Action, type Workspace } from '../engine/workspace'
 import { clearWorkspace, createSampleStudentSession, loadWorkspace, saveWorkspace } from './storage'
 
@@ -15,6 +17,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+function legacySession(session: Workspace['session']) {
+  return {
+    ...session,
+    schemaVersion: '1.0',
+    level1: { ...session.level1, transferHistory: undefined, initialMismatchSnapshot: undefined },
+    level2: { ...session.level2, transferHistory: undefined, labVisitedStates: undefined },
+    level3: { ...session.level3, transferHistory: undefined, labVisitedStates: undefined },
+  }
+}
+
 describe('workspace storage', () => {
   it('uses the saved locale unless explicitly overridden and never writes while loading', () => {
     expect(loadWorkspace('pilot').session.locale).toBe('en')
@@ -30,7 +42,10 @@ describe('workspace storage', () => {
 
   it('keeps progress and defaults to English for sessions saved before language selection', () => {
     const state = reduceWorkspace(createWorkspace('pilot'), { type: 'lock', answer: '3' })
-    const legacy = { ...state, session: { ...state.session, locale: undefined } }
+    const legacy = {
+      ...state, session: { ...legacySession(state.session), locale: undefined },
+      labInteracted: { level2: false, level3: false },
+    }
     localStorage.setItem('c-lens:workspace:v1:pilot', JSON.stringify(legacy))
     expect(loadWorkspace('pilot')).toEqual(state)
     expect(loadWorkspace('pilot', 'zh')).toEqual({ ...state, session: { ...state.session, locale: 'zh' } })
@@ -68,24 +83,28 @@ describe('workspace storage', () => {
     expect(localStorage.setItem).toHaveBeenCalledTimes(2)
   })
 
-  it('persists a lab interaction and an unfinished transfer without exporting the gate', () => {
+  it('persists both assignment visits and an unfinished transfer without exporting the old gate', () => {
     const actions: Action[] = [
       { type: 'switch', level: 'level2' },
       { type: 'lock', answer: 'No match, a = 1' },
       { type: 'reason', reasonId: 'compare', confidence: 'certain', otherReasonText: '' },
-      { type: 'interact' },
+      { type: 'interact', visit: 'equal5' },
     ]
     const lab = actions.reduce(reduceWorkspace, createWorkspace('pilot'))
     saveWorkspace(lab)
-    const transfer = reduceWorkspace(loadWorkspace('pilot'), { type: 'transfer' })
+    const resumed = loadWorkspace('pilot')
+    expect(reduceWorkspace(resumed, { type: 'transfer' })).toBe(resumed)
+    const visited = reduceWorkspace(resumed, { type: 'interact', visit: 'assign0' })
+    const transfer = reduceWorkspace(visited, { type: 'transfer' })
     const draft = reduceWorkspace(transfer, { type: 'explain', text: '  I compared the operands.  ' })
-    const unsolved = reduceWorkspace(draft, { type: 'attempt', correct: false })
+    const unsolved = reduceWorkspace(draft, { type: 'attempt', answer: 'else branch, x = 10' })
     saveWorkspace(unsolved)
     const saved = loadWorkspace('pilot')
-    expect(saved.labInteracted).toEqual({ level2: true, level3: false })
+    expect(saved).not.toHaveProperty('labInteracted')
     expect(saved.session).not.toHaveProperty('labInteracted')
     expect(saved.session.level2).toMatchObject({
       transferAttempts: 1, transferOutcome: 'attempted_unsolved', explanationText: 'I compared the operands.',
+      labVisitedStates: ['equal5', 'assign0'], transferHistory: ['else branch, x = 10'],
     })
   })
 
@@ -105,20 +124,80 @@ describe('workspace storage', () => {
     session.level3.transferOutcome = 'not_started'
     session.level3.explanationText = ''
     const legacy = {
-      session: { ...session, locale: undefined }, active: 'level3', reasonOrder,
+      session: { ...legacySession(session), locale: undefined }, active: 'level3', reasonOrder,
       stages: { level1: 'transfer', level2: 'transfer', level3: 'lab' },
     }
     localStorage.setItem('c-lens:workspace:v1:default', JSON.stringify(legacy))
     const saved = loadWorkspace('default')
-    expect(saved.session.locale).toBe('en')
+    expect(saved.session).toMatchObject({ locale: 'en', schemaVersion: '1.1' })
     expect(saved.session.level1.transferOutcome).toBe('attempted_unsolved')
     expect(saved.session.level2).toMatchObject({ transferOutcome: 'attempted_unsolved', explanationText: 'Compare' })
     expect(saved.session.level3.initialAnswer).toBe(after)
     expect(saved.reasonOrder).toEqual(reasonOrder)
-    expect(saved.labInteracted).toEqual({ level2: true, level3: false })
+    expect(saved.session.level2.labVisitedStates).toEqual([])
+    expect(saved.session.level3.labVisitedStates).toEqual([])
     expect(reduceWorkspace(saved, { type: 'transfer' })).toBe(saved)
     expect(localStorage.setItem).toHaveBeenCalledTimes(1)
   })
+
+  it.each([p1, p2])('preserves the completed 1.0 pilot from $startedAt without inventing history', session => {
+    const { reasonOrder } = createWorkspace('pilot')
+    const old = {
+      session, active: 'level3', reasonOrder,
+      stages: { level1: 'complete', level2: 'complete', level3: 'complete' },
+      labInteracted: { level2: true, level3: true },
+    }
+    localStorage.setItem('c-lens:workspace:v1:pilot', JSON.stringify(old))
+    const saved = loadWorkspace('pilot')
+    expect(saved).toEqual({
+      active: old.active, reasonOrder, stages: old.stages,
+      session: {
+        ...session,
+        schemaVersion: '1.1',
+        level1: { ...session.level1, initialMismatchSnapshot: null, transferHistory: [] },
+        level2: { ...session.level2, labVisitedStates: [], transferHistory: [] },
+        level3: { ...session.level3, labVisitedStates: [], transferHistory: [] },
+      },
+    })
+    expect(localStorage.setItem).toHaveBeenCalledTimes(1)
+    saveWorkspace(saved)
+    expect(loadWorkspace('pilot')).toEqual(saved)
+  })
+
+  it('requires fresh visits for an unfinished 1.0 lab while preserving attempts already underway', () => {
+    const { reasonOrder } = createWorkspace('default')
+    const session = legacySession(createSampleStudentSession())
+    session.level2.transferOutcome = 'not_started'
+    session.level2.transferAttempts = 0
+    session.level2.explanationText = ''
+    session.level3.transferOutcome = 'attempted_unsolved'
+    const legacy = {
+      active: 'level2', session, reasonOrder,
+      stages: { level1: 'complete', level2: 'lab', level3: 'transfer' },
+      labInteracted: { level2: true, level3: true },
+    }
+    localStorage.setItem('c-lens:workspace:v1:default', JSON.stringify(legacy))
+    const saved = loadWorkspace('default')
+    expect(saved.stages).toEqual(legacy.stages)
+    expect(reduceWorkspace(saved, { type: 'transfer' })).toBe(saved)
+    const attempts = reduceWorkspace(saved, { type: 'switch', level: 'level3' })
+    const answer = createSampleStudentSession().level3.transferHistory[0]
+    const done = reduceWorkspace(attempts, { type: 'attempt', answer })
+    expect(done.session.level3).toMatchObject({
+      transferOutcome: 'solved_after_retry', transferAttempts: 2, transferHistory: [answer], labVisitedStates: [],
+    })
+    saveWorkspace(done)
+    expect(loadWorkspace('default')).toEqual(done)
+  })
+
+  it.each([null, {}, { level2: true, level3: false }, { level2: false, level3: 'false' }])(
+    'rejects inconsistent 1.0 interaction flags %j', labInteracted => {
+      const state = createWorkspace('default')
+      const old = { ...state, session: legacySession(state.session), active: 'level3', labInteracted }
+      localStorage.setItem('c-lens:workspace:v1:default', JSON.stringify(old))
+      expect(loadWorkspace('default').active).toBe('level1')
+    },
+  )
 
   it('restores progress at every step, including a kept mismatch and a retry', () => {
     let state = createWorkspace('pilot')
@@ -128,15 +207,31 @@ describe('workspace storage', () => {
       { type: 'keep' },
       { type: 'reveal', answer: '3.5' },
       { type: 'transfer' },
-      { type: 'attempt', correct: false },
+      { type: 'attempt', answer: '3 | -4' },
       { type: 'explain', text: 'I dropped the fractional part.' },
-      { type: 'attempt', correct: true },
+      { type: 'attempt', answer: '2 | -4' },
     ]
     for (const action of actions) {
       state = reduceWorkspace(state, action)
       expect(saveWorkspace(state)).toBe(true)
       expect(loadWorkspace('pilot')).toEqual(state)
     }
+    expect(state.session.level1.transferHistory).toEqual(['3 | -4', '2 | -4'])
+  })
+
+  it('retains the original mismatch after revision and a later reload', () => {
+    const actions: Action[] = [
+      { type: 'lock', answer: '3' },
+      { type: 'reason', reasonId: 'floor', confidence: 'certain', otherReasonText: '' },
+      { type: 'revise' },
+    ]
+    const revised = actions.reduce(reduceWorkspace, createWorkspace('default'))
+    saveWorkspace(revised)
+    const saved = loadWorkspace('default')
+    expect(saved.stages.level1).toBe('predict')
+    expect(saved.session.level1.initialMismatchSnapshot).toEqual({
+      answer: '3', reasonId: 'floor', confidence: 'certain', expectedValueByRule: '2',
+    })
   })
 
   it('restores a direct transfer without a counterexample prediction', () => {
@@ -152,7 +247,6 @@ describe('workspace storage', () => {
     const state = createWorkspace('default')
     state.session = createSampleStudentSession()
     state.stages = { level1: 'complete', level2: 'complete', level3: 'complete' }
-    state.labInteracted = { level2: true, level3: true }
     state.session.level3.explanationText = '  Four elements.  '
     saveWorkspace(state)
     expect(state.session.level3.explanationText).toBe('  Four elements.  ')
@@ -161,7 +255,7 @@ describe('workspace storage', () => {
 
   it.each(['{', 'null', '{}', '{"session":{"schemaVersion":"0.9"}}'])('rejects unreadable or outdated data %s', raw => {
     vi.stubGlobal('localStorage', { getItem: () => raw })
-    expect(loadWorkspace('pilot').session).toMatchObject({ mode: 'pilot', schemaVersion: '1.0' })
+    expect(loadWorkspace('pilot').session).toMatchObject({ mode: 'pilot', schemaVersion: '1.1' })
   })
 
   it('rejects corrupted navigation, mismatched routes, and invalid attempt counts', () => {
@@ -172,7 +266,13 @@ describe('workspace storage', () => {
       draft => { draft.session.level1.counterexampleId = 'ceil_pair' },
       draft => { draft.session.level3.transferAttempts = -1 },
       draft => { draft.session.level1.transferOutcome = 'attempted_unsolved' },
-      draft => { draft.labInteracted.level2 = true },
+      draft => { draft.session.level2.labVisitedStates = ['equal5'] },
+      draft => { draft.session.level1.transferHistory = ['2 | -4'] },
+      draft => {
+        draft.session.level1.initialMismatchSnapshot = {
+          answer: '3', reasonId: 'round', confidence: 'certain', expectedValueByRule: '2.33',
+        }
+      },
     ]
     for (const corrupt of corruptions) {
       const draft = structuredClone(state)
@@ -180,6 +280,25 @@ describe('workspace storage', () => {
       corrupt(draft)
       saveWorkspace(draft)
       expect(loadWorkspace('default').active).toBe('level1')
+    }
+  })
+
+  it('rejects invalid trace entries, contradictory results and unfinished lab gates in completed records', () => {
+    const corruptions: ((draft: Workspace) => void)[] = [
+      draft => { draft.session.level1.transferHistory = ['-3'] },
+      draft => { draft.session.level1.transferHistory = ['3 | -4'] },
+      draft => { draft.session.level2.transferHistory[0] = 'if branch, x = -2' },
+      draft => { draft.session.level2.labVisitedStates = ['equal5'] },
+      draft => { draft.session.level3.labVisitedStates = ['arr[1]'] },
+      draft => { draft.session.level3.labVisitedStates = ['arr[7]', 'arr[5]'] },
+    ]
+    for (const corrupt of corruptions) {
+      const draft = createWorkspace('default')
+      draft.session = createSampleStudentSession()
+      draft.stages = { level1: 'complete', level2: 'complete', level3: 'complete' }
+      corrupt(draft)
+      saveWorkspace(draft)
+      expect(loadWorkspace('default').stages.level1).toBe('predict')
     }
   })
 
@@ -212,6 +331,8 @@ it('builds the aligned sample independently of the saved learner', () => {
     reasonId: 'round',
     counterexamplePrediction: '3',
     counterexampleAlignedWithRule: true,
+    initialMismatchSnapshot: null,
+    transferHistory: ['2 | -4'],
     transferOutcome: 'post_lab_first_try',
     explanationText: expect.stringContaining('toward zero'),
   })
@@ -220,7 +341,6 @@ it('builds the aligned sample independently of the saved learner', () => {
   expect(loadWorkspace('default')).toEqual(learner)
   const complete: Workspace = {
     ...learner, session: sample, stages: { level1: 'complete', level2: 'complete', level3: 'complete' },
-    labInteracted: { level2: true, level3: true },
   }
   saveWorkspace(complete)
   expect(loadWorkspace('default')).toEqual(complete)

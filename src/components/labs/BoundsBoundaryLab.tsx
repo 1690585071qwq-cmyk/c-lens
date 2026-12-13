@@ -15,25 +15,40 @@ function boundaryExplanation(beforeStart: boolean, zh: boolean) {
     : <>C allows <code>arr + 5</code>, a one-past-the-end pointer. Dereferencing it to read or write <code>arr[5]</code> causes undefined behavior.</>
 }
 
-export default function BoundsBoundaryLab({ onInteract }: { onInteract: () => void }) {
-  const zh = useLocale() === 'zh'
+export default function BoundsBoundaryLab({ onInteract }: { onInteract: (visit: string) => void }) {
   const [values, setValues] = useState(initialValues)
   const [index, setIndex] = useState<number | null>(null)
-  const halted = index !== null && (index < 0 || index >= values.length)
 
   function write(target: number) {
-    onInteract()
+    onInteract(`arr[${target}]`)
     setIndex(target)
     if (target >= 0 && target < values.length) {
       setValues(values.map((value, i) => (i === target ? 99 : value)))
     }
   }
 
+  function reset() {
+    setValues(initialValues)
+    setIndex(null)
+  }
+
+  return <BoundsView values={values} index={index} write={write} reset={reset} />
+}
+
+export function BoundsView({ values, index, write, reset }: {
+  values: readonly number[]
+  index: number | null
+  write: (target: number) => void
+  reset: () => void
+}) {
+  const zh = useLocale() === 'zh'
+  const halted = index !== null && (index < 0 || index >= values.length)
+
   function boundary(target: -1 | 5) {
     return (
       <button
         type="button"
-        disabled={halted}
+        disabled={index === target}
         onClick={() => write(target)}
         className={`flex min-w-0 flex-col items-center justify-center gap-1 border-rose-400 text-rose-800 [writing-mode:vertical-rl] enabled:hover:bg-rose-100 sm:[writing-mode:horizontal-tb]
           ${target === -1 ? 'rounded-l-xl border-r-4' : 'rounded-r-xl border-l-4'}
@@ -59,10 +74,7 @@ export default function BoundsBoundaryLab({ onInteract }: { onInteract: () => vo
         <button
           type="button"
           className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          onClick={() => {
-            setValues(initialValues)
-            setIndex(null)
-          }}
+          onClick={reset}
         >
           <RotateCcw size={15} aria-hidden="true" /> {zh ? '重置数组' : 'Reset Array'}
         </button>
@@ -102,7 +114,8 @@ export default function BoundsBoundaryLab({ onInteract }: { onInteract: () => vo
                 ? <>C 标准不要求检查数组边界，对结果<strong>不作任何保证</strong>。程序可能破坏内存、崩溃，也可能看似正常。</>
                 : <>C requires no bounds check and makes <strong>no guarantee</strong> about the outcome. The program may corrupt memory, crash, or appear to work.</>}
             </p>
-            <p className="mt-1 font-medium">{zh ? '点击“重置数组”再试一次。' : 'Select Reset Array to try again.'}</p>
+            <p className="mt-1 font-medium">{zh ? '点击另一侧边界进行对比，或重置数组后重新写入。'
+              : 'Select the opposite boundary to compare, or reset the array to write again.'}</p>
             <p className="mt-2 text-xs">ISO/IEC 9899:2011 C11 §§6.5.6, 6.5.2.1, 6.5.3.2</p>
           </div>
         </div>

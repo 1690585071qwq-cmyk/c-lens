@@ -1,10 +1,10 @@
 import { useEffect, useRef, type Dispatch } from 'react'
 import { ArrowRight, Check, CheckCircle2, FlaskConical, GitFork, MessagesSquare } from 'lucide-react'
-import { levelIds } from '../data/levels'
+import { levelIds, pairedTransfer } from '../data/levels'
 import { getLevel, optionLabel } from '../i18n/levels'
 import { useLocale } from '../i18n/locale'
 import { evaluateLevel1 } from '../engine/divisionDiagnosis'
-import type { Action, Workspace } from '../engine/workspace'
+import { hasCompletedLab, type Action, type Workspace } from '../engine/workspace'
 import type { DivisionRecord } from '../types/diagnostic'
 import { Prediction, Reason, Transfer } from './Questions'
 import DivisionCounterexample from './labs/DivisionCounterexample'
@@ -95,8 +95,13 @@ export default function LevelCard({ state, dispatch, openReport }: Props) {
   }, [key])
 
   const next = levelIds.find(level => stages[level] !== 'complete')
-  const needsInteraction = active !== 'level1' && !state.labInteracted[active]
-  const onInteract = () => dispatch({ type: 'interact' })
+  const needsInteraction = active !== 'level1' && !hasCompletedLab(active, session[active].labVisitedStates)
+  const onInteract = (visit: string) => dispatch({ type: 'interact', visit })
+  const hint = active === 'level2'
+    ? (zh ? '请先查看上方的 if (a == 5) 和 if (a = 0)，再继续。' : 'Inspect both if (a == 5) and if (a = 0) above to continue.')
+    : (zh ? '请先点击一个越界位置（arr[-1] 或 arr[5]），再继续。' : 'Click an out-of-bounds boundary (arr[-1] or arr[5]) to continue.')
+  // Completed 1.0 records have no paired submission. Show the item actually answered.
+  const singleTransfer = active === 'level1' && session.level1.transferHistory.length === 0
   return (
     <section className="level-card" aria-label={level.title}>
       <Steps state={state} />
@@ -115,11 +120,11 @@ export default function LevelCard({ state, dispatch, openReport }: Props) {
                 {zh ? '你最初的预测' : 'Your initial prediction'} <strong className="ml-1 text-slate-900">{optionLabel(session[active].initialAnswer, locale)}</strong>
               </p>
             )}
-            {active === 'level2' && <AssignmentLab onInteract={onInteract} />}
+            {active === 'level2' && <AssignmentLab visited={session.level2.labVisitedStates} onInteract={onInteract} />}
             {active === 'level3' && <BoundsBoundaryLab onInteract={onInteract} />}
             {(active !== 'level1' || counterexamplePrediction !== null) && (
               <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
-                {needsInteraction && <p id="lab-hint" className="text-sm text-slate-600">{zh ? '先动手试试上面的实验，再继续。' : 'Interact with the lab above to continue.'}</p>}
+                {needsInteraction && <p id="lab-hint" className="text-sm text-slate-600">{hint}</p>}
                 <button type="button" className="btn-primary" disabled={needsInteraction}
                   aria-describedby={needsInteraction ? 'lab-hint' : undefined} onClick={() => dispatch({ type: 'transfer' })}>
                   {zh ? '进入迁移题' : 'Continue to Transfer'} <ArrowRight size={18} />
@@ -135,8 +140,13 @@ export default function LevelCard({ state, dispatch, openReport }: Props) {
               <CheckCircle2 className="shrink-0 text-emerald-600" /> {zh ? '本关已完成' : 'Level complete'}
             </h2>
             <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
-              <strong>{optionLabel(level.transfer.correct, locale)}</strong>
-              <p className="mt-1 text-sm">{level.transfer.feedback}</p>
+              <strong>{active !== 'level1' ? optionLabel(level.transfer.correct, locale)
+                : singleTransfer ? '-19 / 5 = -3'
+                : `a / b = ${pairedTransfer[0].correct} · delta / steps = ${pairedTransfer[1].correct}`}</strong>
+              <p className="mt-1 text-sm">{singleTransfer
+                ? (zh ? '这是 1.0 版的单道迁移题。两个操作数都是 int，商向零截断。'
+                  : 'This was the single transfer item in version 1.0. With two int operands, C truncates toward zero.')
+                : level.transfer.feedback}</p>
             </div>
             <div className="mt-5 flex flex-wrap justify-end gap-3">
               <button type="button" className={next ? 'btn-outline' : 'btn-primary'} onClick={openReport}>{zh ? '诊断报告' : 'Diagnostic Report'}</button>

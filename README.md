@@ -14,7 +14,7 @@ English is the default. Use **EN / 中文** to switch languages without losing y
 
 1. Open the default **Judge** view. Select Learner A and Learner B in the spotlight to see how the same answer leads to different comparisons. Both previews leave the session untouched.
 2. In Level 1, choose `2`, select **Lock In Prediction**, then choose “I rounded to the nearest whole number.” and **Certain**. Predict `3` for `8 / 3` and reveal the result.
-3. Try the new `delta / steps` expression and explain the rule. Open **Diagnostic Report** to see the initial prediction, alignment, attempts and written explanation together.
+3. Predict both `14 / 5` and `-17 / 4`, optionally explain your rule, then select **Check Answers**. Open **Diagnostic Report** to see your prediction, alignment, attempts and explanation together.
 4. **Preview Sample Report** opens a fictional three-level example. It leaves the current session and its export unchanged.
 
 For a learner session, open the app with **`?pilot=1`** appended to its URL. Pilot mode omits the spotlight and sample report. The two modes save progress separately in the same browser. Between learners, export any session you want to keep, then confirm **Reset Demo**. Reset removes only the current mode’s saved record. The app writes to storage when the learner changes the workspace. Opening the app, viewing a preview and resetting leave an empty session unsaved.
@@ -25,9 +25,12 @@ For a learner session, open the app with **`?pilot=1`** appended to its URL. Pil
 | --- | --- | --- |
 | 1 · Integer Division | **Adaptive Rule-Diagnostic Module** | Locks a value, picks a reason and confidence, then gets a comparison chosen by the routing matrix or goes directly to transfer. |
 | 2 · Assignment vs. Equality | **Interactive Counterexample Lab** | Switches among `if (a = 5)`, `if (a == 5)` and `if (a = 0)` to trace the stored value, condition and branch. |
-| 3 · Array Bounds | **Interactive Counterexample Lab** | Writes to five valid cells and tests both boundary walls. The simulation stops at either boundary. |
+| 3 · Array Bounds | **Interactive Counterexample Lab** | Tries safe writes to five valid cells and compares the two boundary warnings. |
 
-The **Interactive Counterexample Labs** in Levels 2 and 3 record reasoning and confidence. Everyone in each level sees the same lab with their locked prediction. To continue, switch expressions at least once in Level 2 and select a cell or boundary in Level 3. Both levels use balanced fixed positions for the initial answers and reasons, with **Other** last. Transfer choices vary the correct position across levels. Level 1 lists the values in numeric order.
+The **Interactive Counterexample Labs** record reasoning and confidence and show each learner their locked prediction. Everyone sees the same lab for that level.
+
+- **Level 2** starts at `if (a = 5)`. Inspect both `if (a == 5)` and `if (a = 0)` to unlock transfer. Indicators show which conditions you have visited.
+- **Level 3** requires a click on `arr[-1]` or `arr[5]`. Either boundary halts writes. You can select the opposite boundary to compare warnings immediately. **Reset Array** re-enables the five valid cells.
 
 ### Level 1 · Value × Reason
 
@@ -48,38 +51,74 @@ The matrix uses the first matching row. For the last six rows, the learner chose
 
 For a mismatch, C-Lens shows the value implied by the selected rule. Dropping, rounding and moving down predict `2`, moving up predicts `3`, and keeping the fraction maps to the approximate option `2.33`. **Revise Answer / Reason** starts the prediction step again with the same reason order. **Keep It & Continue** records `mismatchClarified: true` and shows **Mismatch kept** in the report.
 
+### Why Level 1 checks two signs
+
+For a positive quotient, truncation agrees with rounding down. For a negative quotient, it agrees with rounding up. The old single item, `-19 / 5`, gave `-3` under both truncation and rounding up. Version 1.1 asks for two answers together. Both must be correct in the same submission.
+
+| Rule applied consistently | `14 / 5` | `-17 / 4` |
+| --- | ---: | ---: |
+| Truncate toward zero | **2** | **-4** |
+| Round to nearest | 3 | -4 |
+| Floor | 2 | -5 |
+| Ceiling | 3 | -4 |
+| Keep the fraction | 2.8 | -4.25 |
+
+Among these five rules, only truncation gives the correct pair. A learner could still guess or switch rules, so the explanation helps interpret the result.
+
 ### Reading a report
 
 - **Levels Completed** counts levels with a correct transfer response.
 - **Rule-Prediction Alignment** compares the learner’s first counterexample prediction with the prediction implied by a consistent non-C rule. An aligned prediction can be wrong in C. N/A means the app has no scorable pair. Alignment alone cannot establish what the learner believed.
-- **Post-Lab First-Try Transfer** divides first-attempt successes by all levels where a learner attempted transfer after a lab. Each level counts once, including attempts still in progress. Level 1 with `counterexampleId = "none_go_transfer"` skips the lab and is excluded from both counts. A correct direct transfer still counts toward **Levels Completed**.
+- **Post-Lab Remediation First-Try** counts first-attempt successes among eligible levels with a transfer attempt. Each level counts once, including an unsolved attempt. The calculation excludes direct Level 1 transfers and Levels 2–3 with a correct initial answer, matching reason and **Certain** confidence. If no attempts qualify, the report shows **N/A**.
+- **Direct First Try** marks first-try success on the Level 1 route that skips the lab (`none_go_transfer`). **Baseline Correct** marks first-try success after a Level 2 or 3 lab when the initial response already met all three criteria. In Level 2 that means `Match, a = 5` with `store`. In Level 3 it means `Undefined behavior (no guaranteed outcome)` with `outside`. Both labels count toward completion.
 - The one-sentence explanation is optional. The app trims surrounding whitespace and leaves scoring to a human reviewer. These items measure immediate transfer. Delayed testing is needed to assess retention.
 
 ### Session data
 
-**Export Session JSON** requests a download named `c-lens-session-<timestamp>.json`. The dialog also offers a JSON preview, **Copy JSON** and another download attempt. If clipboard access fails, copy the selected text manually.
+**Export Session JSON** opens a preview. Select **Download JSON** to save `c-lens-session-<timestamp>.json` or **Copy JSON** to copy the record. **Copied!** confirms success. If clipboard access fails, copy the selected text manually.
 
-The [version 1.0 record](src/types/diagnostic.ts) includes mode, locale (`en` or `zh`), start time, each locked prediction, submitted reason and confidence, transfer attempt count, outcome and explanation. Level 1 also includes classification, clarification, counterexample and alignment. The locale reflects the language selected at export. Answer values and diagnostic IDs are identical across languages. Learner text stays in its original language.
+The [session record](src/types/diagnostic.ts) includes mode, locale at export, start time, locked predictions, reasons, confidence, attempt counts, outcomes and explanations. Level 1 adds classification, clarification, counterexample and alignment. Answer values and diagnostic IDs are identical across languages. Learner text stays in its original language.
+
+The current export uses `schemaVersion: "1.1"` and adds three ways to review the learner’s path.
+
+| Field | Evidence preserved |
+| --- | --- |
+| `level1.initialMismatchSnapshot` | The original answer, reason ID, confidence and value implied by the rule when a learner revises a mismatch. |
+| `transferHistory` on each level | Submitted selections in order. Each Level 1 submission stores a pair such as `2 \| -4`. |
+| `labVisitedStates` on Levels 2 and 3 | Conditions inspected, such as `equal5` and `assign0`, or indices tried, such as `arr[2]` and `arr[5]`. |
+
+When the app restores a 1.0 workspace, it preserves recorded outcomes and starts histories and visit lists empty. Earlier clicks and selections cannot be reconstructed.
 
 | `transferOutcome` | Meaning | Report label |
 | --- | --- | --- |
 | `not_started` | No transfer answer submitted | Not started |
 | `attempted_unsolved` | At least one submission, none correct yet | In progress |
-| `post_lab_first_try` | Correct on submission one | Post-Lab First Try, or Direct First Try for a skipped lab |
+| `post_lab_first_try` | Correct on submission one | Post-Lab First Try, Direct First Try or Baseline Correct, depending on the initial response and route |
 | `solved_after_retry` | Correct after an earlier miss | Solved After Retry |
 
 The app runs in the browser without an account, backend, analytics or external API calls. It saves the record, active level, step and reason order in `localStorage`. If storage is blocked, the current session continues in memory. Export before closing the tab. No name or student ID is requested. Free text is preserved, so ask learners to omit personal details and review exports before sharing.
 
 ## Mini-pilot results (n = 2)
 
-Both participants in the [Chinese mini-pilot](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1&lang=zh) answered `2` for `7 / 3`. Their anonymized session exports show why the next question mattered.
+Both participants used Chinese pilot mode and answered `2` for `7 / 3`. Their [archived exports](pilot-data/README.md) use schema 1.0, which had one Level 1 transfer question.
 
 | Learner | Stated rule | Follow-up | First attempt at `-19 / 5` |
 | --- | --- | --- | --- |
-| P1 · Novice | Round down (`floor`) | Predicted `-3` for `-7 / 3`, consistent with that rule. The number line showed C’s result of `-2`. | Correct (`-3`) after the lab |
-| P2 · Experienced C learner | Drop the fractional part (`truncate`) | Skipped the lab and went directly to transfer. | Correct (`-3`) on the direct route |
+| [P1 · Novice](pilot-data/p1-pilot-zh.json) | Round down (`floor`) | Predicted `-3` for `-7 / 3`, consistent with that rule. The number line showed C’s result of `-2`. | Correct (`-3`) after the lab |
+| [P2 · Experienced C learner](pilot-data/p2-pilot-zh.json) | Drop the fractional part (`truncate`) | Skipped the lab and went directly to transfer. | Correct (`-3`) on the direct route |
 
-Both learners skipped the optional explanations. The results show immediate performance on a new item. We still need written reasoning and a delayed check to assess understanding over time. See the [pilot results and next steps](DEVPOST_SUBMISSION.md#evaluation--future-roadmap-20) for all three levels and the scoring rules.
+Applying the 1.1 reporting rules to those same outcomes gives P1 **3/3 Post-Lab Remediation First-Try** and P2 **1/1 Direct First Try** plus **2/2 Baseline Correct**. P2 had no remediation attempts. Neither learner took the paired check. The old records cannot establish which lab states they visited. Both skipped the optional explanations.
+
+## Future roadmap
+
+In the [planned study with 20–30 CS1 learners](DEVPOST_SUBMISSION.md#planned-classroom-study-and-criteria-for-rejecting-claims), a reviewer will score explanations separately from answers. Missing, incorrect or circular explanations score 0.
+
+| Level | 1 point | 2 points |
+| --- | --- | --- |
+| Assignment | Explains the stored value or the branch | Connects storing `-2` to the nonzero condition and the `if` branch |
+| Array bounds | Identifies the invalid index | Explains how `<= 4` makes `+=` read and write outside the array at `scores[4]` and why `< 4` fixes it |
+
+For learners who answer `2` using a consistent non-C rule, we propose rejecting each claim if its result falls below **80%** rule-prediction alignment, **70%** first-try success on the pair or **60%** success on an unseen pair a week later, respectively. Fewer than five scorable predictions would make the findings inconclusive. Missing transfer submissions count as no demonstrated success.
 
 ## Run locally
 
@@ -99,7 +138,7 @@ npm run build
 npm run preview
 ```
 
-Vite bundles React, TypeScript, Tailwind CSS, Lucide icons and locally served fonts. The [pure routing engine](src/engine/divisionDiagnosis.ts) is separate from the [workspace transitions](src/engine/workspace.ts), [question data](src/data/levels.ts) and [lab components](src/components/labs). All **135 Vitest tests** passed, covering the 54 answer, reason and confidence combinations, shuffling, alignment, session transitions, storage failures, localization and JSON export.
+Vite bundles React, TypeScript, Tailwind CSS, Lucide icons and locally served fonts. The [pure routing engine](src/engine/divisionDiagnosis.ts) is separate from the [workspace transitions](src/engine/workspace.ts), [question data](src/data/levels.ts) and [lab components](src/components/labs). The 171 Vitest tests cover all 54 Level 1 answer, reason and confidence combinations, the paired transfer rules, lab requirements, report exclusions, session migration, localization and JSON export.
 
 ## Static deployment
 
@@ -128,4 +167,4 @@ C-Lens uses standard C11 syntax for introductory C problems. Its two-tier questi
 
 ## AI Usage Disclosure
 
-OpenAI Codex helped implement the diagnostic engine, user interface, illustrations and tests, run verification checks and draft the documentation. Routing and scoring use explicit TypeScript rules. No AI model runs in the app or receives learner responses from it. The sample report is fictional. The mini-pilot results come from the supplied summary of two anonymized session exports.
+OpenAI Codex helped implement the diagnostic engine, user interface, illustrations and tests, run verification checks and draft the documentation. Routing and scoring use explicit TypeScript rules. No AI model runs in the app or receives learner responses from it. The sample report is fictional. The mini-pilot results come from the two [anonymized session exports](pilot-data/README.md).

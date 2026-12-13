@@ -1,6 +1,7 @@
 import { BookOpenCheck, CheckCircle2, GitCompareArrows, Info } from 'lucide-react'
 import { levelIds } from '../data/levels'
 import { examples } from '../data/counterexamples'
+import { isBaselineCorrect } from '../engine/workspace'
 import { getLevel, optionLabel, getConfidences } from '../i18n/levels'
 import { useLocale } from '../i18n/locale'
 import type { SessionRecord } from '../types/diagnostic'
@@ -21,9 +22,10 @@ const reportText = {
       solved_after_retry: 'Solved After Retry',
     },
     directFirstTry: 'Direct First Try',
+    baseline: 'Baseline Correct',
     completed: 'Levels Completed',
     alignment: 'Rule-Prediction Alignment',
-    firstTry: 'Post-Lab First-Try Transfer',
+    firstTry: 'Post-Lab Remediation First-Try',
     unavailable: 'N/A',
     aligned: 'Aligned',
     notAligned: 'Not Aligned',
@@ -34,7 +36,7 @@ const reportText = {
     skipped: 'Went directly to transfer',
     predicted: 'Predicted',
     alignmentNote: 'Alignment compares the Level 1 prediction with the stated non-C rule. N/A means no comparison is available.',
-    firstTryNote: 'The first-try rate includes all levels attempted after a lab, even those still in progress. Direct transfers are excluded.',
+    firstTryNote: 'Remediation counts attempted transfers, including unfinished ones. It excludes direct transfers and certain, correct starting answers with matching reasons.',
     transferNote: 'Transfer measures immediate use of a rule. Long-term retention requires delayed follow-up testing.',
   },
   zh: {
@@ -46,9 +48,10 @@ const reportText = {
       solved_after_retry: '重试后答对',
     },
     directFirstTry: '首答正确（未做实验）',
+    baseline: '初测已答对',
     completed: '已完成关卡',
     alignment: '预测与规则是否一致',
-    firstTry: '实验后迁移题首答正确率',
+    firstTry: '补救实验后迁移题首答正确率',
     unavailable: '不适用',
     aligned: '一致',
     notAligned: '不一致',
@@ -59,7 +62,7 @@ const reportText = {
     skipped: '已跳过实验，直接进入迁移题',
     predicted: '预测',
     alignmentNote: '第 1 关中，若所选规则与 C 不符，报告会检查反例预测是否符合该规则。无法比较时显示“不适用”。',
-    firstTryNote: '首答正确率统计所有在实验后尝试过的迁移题，包括仍在进行的题目。跳过实验的关卡不计入统计。',
+    firstTryNote: '补救统计包括已尝试但尚未答对的迁移题。跳过实验的关卡，以及初测答案和理由都正确且选择“很确定”的关卡，均不计入。',
     transferNote: '迁移题考查学习者能否立即运用规则。要了解长期记忆效果，还需隔一段时间再测。',
   },
 }
@@ -76,15 +79,15 @@ export default function DiagnosticReport({ session, sample }: { session: Session
     const { transferOutcome } = session[id]
     return transferOutcome === 'post_lab_first_try' || transferOutcome === 'solved_after_retry'
   })
-  const attemptedAfterLab = levelIds.filter(id =>
-    session[id].transferAttempts > 0 && !(id === 'level1' && direct))
-  const firstTry = attemptedAfterLab.filter(id => session[id].transferOutcome === 'post_lab_first_try')
+  const remediation = levelIds.filter(id =>
+    session[id].transferAttempts > 0 && !(id === 'level1' && direct) && !isBaselineCorrect(id, session[id]))
+  const firstTry = remediation.filter(id => session[id].transferOutcome === 'post_lab_first_try')
   const aligned = level1.counterexampleAlignedWithRule
   const alignment = aligned === null ? labels.unavailable : aligned ? labels.aligned : labels.notAligned
   const metrics = [
     { label: labels.completed, value: `${completed.length} / 3`, Icon: CheckCircle2 },
     { label: labels.alignment, value: alignment, Icon: GitCompareArrows },
-    { label: labels.firstTry, value: `${firstTry.length} / ${attemptedAfterLab.length}`, Icon: BookOpenCheck },
+    { label: labels.firstTry, value: remediation.length ? `${firstTry.length} / ${remediation.length}` : labels.unavailable, Icon: BookOpenCheck },
   ]
   const rightAnswerWrongRule = level1.counterexamplePrediction !== null &&
     level1.initialAnswer === '2' && level1.routeClassification === 'consistent_misconception'
@@ -112,6 +115,8 @@ export default function DiagnosticReport({ session, sample }: { session: Session
             const level = getLevel(id, locale)
             const record = session[id]
             const skippedLab = id === 'level1' && direct
+            const firstPass = record.transferOutcome === 'post_lab_first_try'
+            const neutralBadge = skippedLab ? labels.directFirstTry : isBaselineCorrect(id, record) ? labels.baseline : null
             const reason = record.reasonId === 'other' ? record.otherReasonText
               : level.reasons.find(item => item.id === record.reasonId)?.label
             const confidence = confidences.find(item => item.id === record.confidence)?.label
@@ -147,10 +152,9 @@ export default function DiagnosticReport({ session, sample }: { session: Session
                   )}
                 </td>
                 <td data-label={columns[3]}>
-                  <strong className={!skippedLab && record.transferOutcome === 'post_lab_first_try' ? 'text-emerald-700' : ''}>
-                    {skippedLab && record.transferOutcome === 'post_lab_first_try'
-                      ? labels.directFirstTry : labels.transfer[record.transferOutcome]}
-                  </strong>
+                  {firstPass && neutralBadge
+                    ? <strong className="inline-block rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-700">{neutralBadge}</strong>
+                    : <strong className={firstPass ? 'text-emerald-700' : ''}>{labels.transfer[record.transferOutcome]}</strong>}
                   {record.transferAttempts > 0 && (
                     <p className="mt-1 text-slate-500">
                       {zh ? `尝试 ${record.transferAttempts} 次` : `${record.transferAttempts} ${record.transferAttempts === 1 ? 'attempt' : 'attempts'}`}
