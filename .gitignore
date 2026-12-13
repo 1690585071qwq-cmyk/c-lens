@@ -1,0 +1,32 @@
+# Dependencies and generated output
+node_modules/
+dist/
+coverage/
+.vite/
+.vercel/
+*.tsbuildinfo
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.local
+.npmrc
+
+# Local exports, test artifacts, and scratch files
+c-lens-session-*.json
+playwright-report/
+test-results/
+tmp/
+temp/
+scratch/
+.scratch/
+scratch.*
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+*.log
+.DS_Store
+Thumbs.db

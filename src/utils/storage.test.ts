@@ -1,0 +1,115 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createWorkspace, reduceWorkspace, type Action, type Workspace } from '../engine/workspace'
+import { createSampleStudentSession, loadWorkspace, saveWorkspace } from './storage'
+
+beforeEach(() => {
+  const store = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
+  })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('workspace storage', () => {
+  it('keeps the pilot session separate from the judge session', () => {
+    const judge = reduceWorkspace(createWorkspace('default'), { type: 'switch', level: 'level2' })
+    const pilot = reduceWorkspace(createWorkspace('pilot'), { type: 'lock', answer: '3' })
+    expect(saveWorkspace(judge)).toBe(true)
+    expect(saveWorkspace(pilot)).toBe(true)
+    expect(loadWorkspace('default')).toEqual(judge)
+    expect(loadWorkspace('pilot')).toEqual(pilot)
+  })
+
+  it('restores progress at every step, including a kept mismatch and a retry', () => {
+    let state = createWorkspace('pilot')
+    const actions: Action[] = [
+      { type: 'lock', answer: '3' },
+      { type: 'reason', reasonId: 'round', otherReasonText: '', confidence: 'certain' },
+      { type: 'keep' },
+      { type: 'reveal', answer: '3.5' },
+      { type: 'transfer' },
+      { type: 'attempt', correct: false },
+      { type: 'explain', text: 'I dropped the fractional part.' },
+      { type: 'attempt', correct: true },
+    ]
+    for (const action of actions) {
+      state = reduceWorkspace(state, action)
+      expect(saveWorkspace(state)).toBe(true)
+      expect(loadWorkspace('pilot')).toEqual(state)
+    }
+  })
+
+  it('restores a direct transfer without a counterexample prediction', () => {
+    const locked = reduceWorkspace(createWorkspace('default'), { type: 'lock', answer: '2' })
+    const state = reduceWorkspace(locked, {
+      type: 'reason', reasonId: 'truncate', otherReasonText: '', confidence: 'certain',
+    })
+    saveWorkspace(state)
+    expect(loadWorkspace('default')).toEqual(state)
+  })
+
+  it.each(['{', 'null', '{}', '{"session":{"schemaVersion":"0.9"}}'])('rejects unreadable or outdated data %s', raw => {
+    vi.stubGlobal('localStorage', { getItem: () => raw })
+    expect(loadWorkspace('pilot').session).toMatchObject({ mode: 'pilot', schemaVersion: '1.0' })
+  })
+
+  it('rejects corrupted navigation, mismatched routes, and invalid attempt counts', () => {
+    const state = createWorkspace('default')
+    const corruptions: ((draft: Workspace) => void)[] = [
+      draft => { draft.stages.level2 = 'mismatch' },
+      draft => { draft.reasonOrder[0] = 'other' },
+      draft => { draft.session.level1.counterexampleId = 'ceil_pair' },
+      draft => { draft.session.level3.transferAttempts = -1 },
+    ]
+    for (const corrupt of corruptions) {
+      const draft = structuredClone(state)
+      draft.active = 'level3'
+      corrupt(draft)
+      saveWorkspace(draft)
+      expect(loadWorkspace('default').active).toBe('level1')
+    }
+  })
+
+  it('continues in memory when the storage getter is blocked', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() { throw new Error('Access denied') },
+    })
+    const state = loadWorkspace('pilot')
+    expect(state.session.mode).toBe('pilot')
+    expect(saveWorkspace(state)).toBe(false)
+  })
+
+  it('reports a quota error without losing the current state', () => {
+    const state = createWorkspace('default')
+    vi.stubGlobal('localStorage', { setItem() { throw new Error('Quota exceeded') } })
+    expect(saveWorkspace(state)).toBe(false)
+    expect(state.session.mode).toBe('default')
+  })
+})
+
+it('builds the aligned sample independently of the saved learner', () => {
+  const learner = createWorkspace('default')
+  saveWorkspace(learner)
+  const sample = createSampleStudentSession()
+  expect(sample.level1).toMatchObject({
+    initialAnswer: '2',
+    reasonId: 'round',
+    counterexamplePrediction: '3',
+    counterexampleAlignedWithRule: true,
+    transferOutcome: 'post_lab_first_try',
+    explanationText: expect.stringContaining('toward zero'),
+  })
+  expect(sample.level2.transferOutcome).toBe('solved_after_retry')
+  expect(sample.level3.transferOutcome).toBe('post_lab_first_try')
+  expect(loadWorkspace('default')).toEqual(learner)
+  const complete: Workspace = {
+    ...learner, session: sample, stages: { level1: 'complete', level2: 'complete', level3: 'complete' },
+  }
+  saveWorkspace(complete)
+  expect(loadWorkspace('default')).toEqual(complete)
+})

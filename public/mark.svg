@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 40 40">
+  <defs>
+    <linearGradient id="rim" x1="6" x2="34" y1="3" y2="38" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8072ff"/><stop offset="1" stop-color="#4034db"/>
+    </linearGradient>
+  </defs>
+  <path stroke="url(#rim)" stroke-width="6" stroke-linecap="round" d="m27.5 27.5 8.5 8.5"/>
+  <circle cx="17.5" cy="17.5" r="16.5" fill="url(#rim)"/>
+  <path stroke="white" stroke-width="4.4" stroke-linecap="round" d="M23.9 11.5a8.65 8.65 0 1 0 0 12"/>
+</svg>
