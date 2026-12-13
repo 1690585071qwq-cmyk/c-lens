@@ -2,13 +2,15 @@
 
 ConstructEd 2026 · Understand and Diagnose
 
-[Live demo · Judge view](https://1690585071qwq-cmyk.github.io/c-lens/) · [Pilot mode](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1) · [90s Demo Video URL]
+[Live demo · Judge view](https://1690585071qwq-cmyk.github.io/c-lens/) · [Pilot mode](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1) · [中文试测](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1&lang=zh) · [90s Demo Video URL]
 
 Two learners predict that `7 / 3` gives `2` in C. One rounds to the nearest whole number. The other moves down to the next lower number. Both get credit on a value-only quiz. Change the numerator to `8` and rounding breaks. Change the sign to `-7` and moving down breaks.
 
 C-Lens asks learners to predict a value, explain their reasoning and try a second problem before seeing the comparison. The follow-up helps an instructor test a hypothesis about the learner’s rule.
 
 ## Try the demo
+
+English is the default. Use **EN / 中文** to switch languages without losing your answers or changing the order of the choices. The toggle updates the URL so you can reload or share either language. Append `?lang=zh` for [the Simplified Chinese Judge view](https://1690585071qwq-cmyk.github.io/c-lens/?lang=zh) or `?pilot=1&lang=zh` for a Chinese learner session.
 
 1. Open the default **Judge** view. Select Learner A and Learner B in the spotlight to see how the same answer leads to different comparisons. Both previews leave the session untouched.
 2. In Level 1, choose `2`, select **Lock In Prediction**, then choose “I rounded to the nearest whole number.” and **Certain**. Predict `3` for `8 / 3` and reveal the result.
@@ -57,7 +59,7 @@ For a mismatch, C-Lens shows the value implied by the selected rule. Dropping, r
 
 **Export Session JSON** requests a download named `c-lens-session-<timestamp>.json`. The dialog also offers a JSON preview, **Copy JSON** and another download attempt. If clipboard access fails, copy the selected text manually.
 
-The [version 1.0 record](src/types/diagnostic.ts) includes mode, start time, each locked prediction, submitted reason and confidence, transfer attempt count, outcome and explanation. Level 1 also includes classification, clarification, counterexample and alignment.
+The [version 1.0 record](src/types/diagnostic.ts) includes mode, locale (`en` or `zh`), start time, each locked prediction, submitted reason and confidence, transfer attempt count, outcome and explanation. Level 1 also includes classification, clarification, counterexample and alignment. The locale reflects the language selected at export. Answer values and diagnostic IDs are identical across languages. Learner text stays in its original language.
 
 | `transferOutcome` | Meaning | Report label |
 | --- | --- | --- |

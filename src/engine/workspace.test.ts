@@ -11,6 +11,24 @@ function reason(reasonId: string, confidence: Confidence = 'certain', otherReaso
 }
 
 describe('diagnostic workspace', () => {
+  it('defaults to English and changes only the locale during a session', () => {
+    const before = run(createWorkspace('pilot'),
+      { type: 'lock', answer: '2' }, reason('round'), { type: 'reveal', answer: '3' },
+      { type: 'transfer' }, { type: 'explain', text: '向零截断' }, { type: 'attempt', correct: false },
+      { type: 'switch', level: 'level2' }, { type: 'lock', answer: 'No match, a = 1' },
+      reason('other', 'certain', 'I compared the numbers.'), { type: 'interact' },
+    )
+    const switched = run(before, { type: 'locale', locale: 'zh' })
+    expect(before.session.locale).toBe('en')
+    expect(switched).toEqual({ ...before, session: { ...before.session, locale: 'zh' } })
+    expect(switched.reasonOrder).toBe(before.reasonOrder)
+    expect(switched.labInteracted).toBe(before.labInteracted)
+    expect(switched.session.level1).toBe(before.session.level1)
+    expect(switched.session.level2).toBe(before.session.level2)
+    expect(run(switched, { type: 'locale', locale: 'zh' })).toBe(switched)
+    expect(run(switched, { type: 'locale', locale: 'en' })).toEqual(before)
+  })
+
   it('requires a locked prediction and keeps that value fixed through reasoning', () => {
     const start = createWorkspace('pilot')
     expect(start.session.mode).toBe('pilot')

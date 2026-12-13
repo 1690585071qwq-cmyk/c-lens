@@ -16,6 +16,36 @@ afterEach(() => {
 })
 
 describe('workspace storage', () => {
+  it('uses the saved locale unless explicitly overridden and never writes while loading', () => {
+    expect(loadWorkspace('pilot').session.locale).toBe('en')
+    const chinese = reduceWorkspace(loadWorkspace('pilot', 'zh'), { type: 'lock', answer: '2' })
+    expect(chinese.session.locale).toBe('zh')
+    saveWorkspace(chinese)
+    expect(loadWorkspace('pilot')).toEqual(chinese)
+    expect(loadWorkspace('pilot', 'en')).toEqual({ ...chinese, session: { ...chinese.session, locale: 'en' } })
+    expect(loadWorkspace('pilot')).toEqual(chinese)
+    expect(loadWorkspace('default').session.locale).toBe('en')
+    expect(localStorage.setItem).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps progress and defaults to English for sessions saved before language selection', () => {
+    const state = reduceWorkspace(createWorkspace('pilot'), { type: 'lock', answer: '3' })
+    const legacy = { ...state, session: { ...state.session, locale: undefined } }
+    localStorage.setItem('c-lens:workspace:v1:pilot', JSON.stringify(legacy))
+    expect(loadWorkspace('pilot')).toEqual(state)
+    expect(loadWorkspace('pilot', 'zh')).toEqual({ ...state, session: { ...state.session, locale: 'zh' } })
+    expect(localStorage.setItem).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['fr', null, 5])('rejects invalid saved locale %s', locale => {
+    const state = reduceWorkspace(createWorkspace('pilot'), { type: 'lock', answer: '3' })
+    const invalid = { ...state, session: { ...state.session, locale } }
+    localStorage.setItem('c-lens:workspace:v1:pilot', JSON.stringify(invalid))
+    const fresh = loadWorkspace('pilot')
+    expect(fresh.session.locale).toBe('en')
+    expect(fresh.stages.level1).toBe('predict')
+  })
+
   it('keeps the pilot session separate from the judge session', () => {
     const judge = reduceWorkspace(createWorkspace('default'), { type: 'switch', level: 'level2' })
     const pilot = reduceWorkspace(createWorkspace('pilot'), { type: 'lock', answer: '3' })
@@ -75,11 +105,12 @@ describe('workspace storage', () => {
     session.level3.transferOutcome = 'not_started'
     session.level3.explanationText = ''
     const legacy = {
-      session, active: 'level3', reasonOrder,
+      session: { ...session, locale: undefined }, active: 'level3', reasonOrder,
       stages: { level1: 'transfer', level2: 'transfer', level3: 'lab' },
     }
     localStorage.setItem('c-lens:workspace:v1:default', JSON.stringify(legacy))
     const saved = loadWorkspace('default')
+    expect(saved.session.locale).toBe('en')
     expect(saved.session.level1.transferOutcome).toBe('attempted_unsolved')
     expect(saved.session.level2).toMatchObject({ transferOutcome: 'attempted_unsolved', explanationText: 'Compare' })
     expect(saved.session.level3.initialAnswer).toBe(after)
@@ -175,6 +206,7 @@ it('builds the aligned sample independently of the saved learner', () => {
   const learner = createWorkspace('default')
   saveWorkspace(learner)
   const sample = createSampleStudentSession()
+  expect(sample.locale).toBe('en')
   expect(sample.level1).toMatchObject({
     initialAnswer: '2',
     reasonId: 'round',
@@ -192,4 +224,13 @@ it('builds the aligned sample independently of the saved learner', () => {
   }
   saveWorkspace(complete)
   expect(loadWorkspace('default')).toEqual(complete)
+})
+
+it('localizes only the fictional explanations while keeping canonical answers and rule IDs', () => {
+  const english = createSampleStudentSession()
+  const chinese = createSampleStudentSession('zh')
+  expect(chinese.locale).toBe('zh')
+  for (const id of ['level1', 'level2', 'level3'] as const) {
+    expect(chinese[id]).toEqual({ ...english[id], explanationText: expect.stringMatching(/\p{Script=Han}/u) })
+  }
 })

@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Eye } from 'lucide-react'
 import { examples, type ExampleId } from '../../data/counterexamples'
+import { useLocale } from '../../i18n/locale'
 
 function NegativeNumberLine() {
+  const zh = useLocale() === 'zh'
   // On the interval [-3, 0], the exact quotient -7/3 lies 2/9 of the way across.
   return (
     <div aria-hidden="true" className="relative mx-3 h-22 font-mono text-xs font-semibold text-slate-600">
@@ -14,7 +16,7 @@ function NegativeNumberLine() {
         </div>
       ))}
       <div className="absolute top-11 left-0 h-0.5 w-[22.222%] bg-amber-600">
-        <span className="absolute inset-x-0 bottom-1 text-center font-sans text-amber-800">Floor</span>
+        <span className="absolute inset-x-0 bottom-1 text-center font-sans whitespace-nowrap text-amber-800">{zh ? '向下取整' : 'Floor'}</span>
         <div className="absolute -top-[3px] left-0 size-2 rotate-45 border-b-2 border-l-2 border-amber-600" />
       </div>
       <div className="absolute top-11 left-[22.222%] h-0.5 w-[11.111%] bg-emerald-600">
@@ -31,7 +33,8 @@ function NegativeNumberLine() {
 }
 
 export function CounterexampleComparison({ id }: { id: ExampleId }) {
-  const { left, right, explanation } = examples[id]
+  const zh = useLocale() === 'zh'
+  const { left, right, explanation, zh: translated } = examples[id]
   const contrastsRule = id === 'eight_div_three' || id === 'neg_seven_div_three'
   return (
     <div className="space-y-3">
@@ -39,17 +42,17 @@ export function CounterexampleComparison({ id }: { id: ExampleId }) {
         <div className={`rounded-xl border px-4 py-3 ${contrastsRule
           ? 'border-amber-200 bg-amber-50 text-amber-900'
           : 'border-indigo-200 bg-indigo-50 text-indigo-900'}`}>
-          <p className="text-sm font-semibold">{left[0]}</p>
+          <p className="text-sm font-semibold">{zh ? translated.leftLabel : left[0]}</p>
           <code className="text-lg font-bold">{left[1]}</code>
         </div>
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">
-          <p className="text-sm font-semibold">{right[0]}</p>
+          <p className="text-sm font-semibold">{zh ? translated.rightLabel : right[0]}</p>
           <code className="text-lg font-bold">{right[1]}</code>
         </div>
       </div>
       {id === 'neg_seven_div_three' && <NegativeNumberLine />}
       <p className="text-sm leading-relaxed text-slate-700">
-        {explanation}{' '}
+        {zh ? translated.explanation : explanation}{' '}
         <span className="whitespace-nowrap text-xs text-slate-500">
           {id === 'int_vs_float_pair' ? 'C11 §6.5.5, §6.3.1.8' : 'C11 §6.5.5'}
         </span>
@@ -65,6 +68,7 @@ interface Props {
 }
 
 export default function DivisionCounterexample({ id, prediction, onReveal }: Props) {
+  const zh = useLocale() === 'zh'
   const [choice, setChoice] = useState<string | null>(null)
   const { expression, choices } = examples[id]
 
@@ -72,8 +76,10 @@ export default function DivisionCounterexample({ id, prediction, onReveal }: Pro
     return (
       <section aria-live="polite" className="space-y-4">
         <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-          You predicted <code className="whitespace-nowrap">{expression} = {prediction}</code>
-          {id === 'int_vs_float_pair' && <> — in C, <code className="whitespace-nowrap">7 / 2</code> is <code>3</code>.</>}
+          {zh ? '你的预测是 ' : 'You predicted '}<code className="whitespace-nowrap">{expression} = {prediction}</code>
+          {id === 'int_vs_float_pair' && (zh
+            ? <>。在 C 中，<code className="whitespace-nowrap">7 / 2</code> 的结果是 <code>3</code>。</>
+            : <> — in C, <code className="whitespace-nowrap">7 / 2</code> is <code>3</code>.</>)}
         </h2>
         <CounterexampleComparison id={id} />
       </section>
@@ -83,13 +89,13 @@ export default function DivisionCounterexample({ id, prediction, onReveal }: Pro
   return (
     <section className="space-y-5">
       <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-        What does this expression give in C?
+        {zh ? '这个表达式在 C 中的值是多少？' : 'What does this expression give in C?'}
       </h2>
       <div className="rounded-xl bg-slate-900 px-5 py-4 text-white">
-        <p className="mb-2 text-xs text-slate-300">C expression (both operands are int)</p>
+        <p className="mb-2 text-xs text-slate-300">{zh ? 'C 表达式（两个操作数都是 int）' : 'C expression (both operands are int)'}</p>
         <code className="text-2xl font-semibold">{expression}</code>
       </div>
-      <div role="group" aria-label="Your prediction" className="grid grid-cols-2 gap-3">
+      <div role="group" aria-label={zh ? '你的预测' : 'Your prediction'} className="grid grid-cols-2 gap-3">
         {choices.map(answer => (
           <button
             type="button"
@@ -104,7 +110,7 @@ export default function DivisionCounterexample({ id, prediction, onReveal }: Pro
       </div>
       <div className="flex justify-end">
         <button type="button" className="btn-primary" disabled={choice === null} onClick={() => choice && onReveal(choice)}>
-          <Eye size={17} aria-hidden="true" /> Reveal result
+          <Eye size={17} aria-hidden="true" /> {zh ? '查看结果' : 'Reveal result'}
         </button>
       </div>
     </section>

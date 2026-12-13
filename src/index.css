@@ -13,7 +13,7 @@
   font-display: swap;
 }
 @theme {
-  --font-sans: Inter, system-ui, sans-serif;
+  --font-sans: Inter, system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --font-mono: "JetBrains Mono", monospace;
   --color-indigo-600: #5144e6;
   --color-indigo-700: #4338ca;
@@ -50,6 +50,11 @@
   .toolbar .report-button {
     @apply mr-1 border border-indigo-100 bg-indigo-50 font-semibold text-indigo-700 hover:bg-indigo-100;
   }
+  .toolbar .locale-toggle {
+    @apply gap-1 border border-slate-200 px-2 text-xs font-medium text-slate-500;
+  }
+  .locale-toggle .active { @apply font-bold text-indigo-700; }
+  :lang(zh) .question-title { letter-spacing: normal; }
   .workspace { width: min(1088px, 92%); margin: 0 auto; padding: clamp(24px, 3.6vh, 42px) 0; }
   .spotlight {
     @apply mb-4 rounded-[18px] border border-[#d9dafe] px-7;
@@ -162,7 +167,7 @@
   .report-table td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 4px; }
   .report-table tr + tr { margin-top: 18px; }
 }
-@media (max-width: 1190px) {
+@media (max-width: 1232px) {
   .tagline { display: none; }
   .header-content { padding-inline: 4%; }
 }
@@ -170,8 +175,8 @@
   .spotlight-grid { grid-template-columns: 1fr 1fr; gap: 22px; }
   .lens-art, .completion { display: none; }
   .level-nav nav { width: 100%; justify-content: space-between; gap: 12px; }
-  .toolbar button:not(.report-button) span { display: none; }
-  .toolbar button:not(.report-button) { padding: 10px; }
+  .toolbar button:not(.report-button, .locale-toggle) span { display: none; }
+  .toolbar button:not(.report-button, .locale-toggle) { padding: 10px; }
   .toolbar svg { width: 18px; height: 18px; }
   .question-panel { gap: 24px; grid-template-columns: 1fr 1fr; }
   .card-content { padding: 24px; }
@@ -205,7 +210,7 @@
   .confidence { padding: 10px; font-size: 13px; }
 }
 @media (max-width: 540px) {
-  .toolbar button span, .stepper li + li::before { display: none; }
+  .toolbar button:not(.locale-toggle) span, .stepper li + li::before { display: none; }
   .toolbar .report-button { margin: 0; padding: 9px; }
 }
 @media (max-width: 390px) {
@@ -214,4 +219,8 @@
   .stepper li > span:first-child { width: 18px; height: 18px; }
   .numeric-options .radio-dot { display: none; }
   .toolbar { gap: 1px; }
+}
+@media (max-width: 369px) {
+  .header-content { flex-wrap: wrap; }
+  .toolbar { margin-left: auto; }
 }

@@ -2,7 +2,7 @@ import { confidences, divisionReasons, levelIds, levels } from '../data/levels'
 import { examples } from '../data/counterexamples'
 import { checkCounterexampleAlignment, evaluateLevel1 } from '../engine/divisionDiagnosis'
 import { createWorkspace, type Stage, type Workspace } from '../engine/workspace'
-import type { DivisionRecord, LevelId, LevelRecord, SessionRecord } from '../types/diagnostic'
+import type { DivisionRecord, LevelId, LevelRecord, Locale, SessionRecord } from '../types/diagnostic'
 
 type Mode = SessionRecord['mode']
 
@@ -21,11 +21,14 @@ function pastLab(stage: Stage) {
   return stage === 'transfer' || stage === 'complete'
 }
 
-// Older v1 snapshots have no interaction flags. Keep transfers already underway,
-// but require an interaction if the learner is still in a lab.
 function migrateLegacyWorkspace(saved: Workspace) {
-  if (saved.session?.schemaVersion !== '1.0' || saved.labInteracted !== undefined) return
+  if (saved.session?.schemaVersion !== '1.0') return
   const { stages, session } = saved
+  if (session.locale === undefined) session.locale = 'en'
+
+  // The earliest snapshots lack interaction flags. Keep transfers already underway,
+  // but require an interaction if the learner is still in a lab.
+  if (saved.labInteracted !== undefined) return
   saved.labInteracted = { level2: pastLab(stages.level2), level3: pastLab(stages.level3) }
   const answer = session.level3.initialAnswer
   if (answer) session.level3.initialAnswer = previousBoundsAnswers.get(answer) ?? answer
@@ -86,6 +89,7 @@ function validInteraction(stage: Stage, interacted: boolean): boolean {
 function validWorkspace(state: Workspace, mode: Mode): boolean {
   const { session, active, stages, reasonOrder, labInteracted } = state
   return session?.schemaVersion === '1.0' && session.mode === mode &&
+    (session.locale === 'en' || session.locale === 'zh') &&
     typeof session.startedAt === 'string' && Number.isFinite(Date.parse(session.startedAt)) &&
     levelIds.includes(active) && Array.isArray(reasonOrder) && reasonOrder.length === divisionReasons.length &&
     reasonOrder.at(-1) === 'other' && divisionReasons.every(reason => reasonOrder.includes(reason.id)) &&
@@ -95,18 +99,21 @@ function validWorkspace(state: Workspace, mode: Mode): boolean {
     validRoute(session.level1, stages.level1)
 }
 
-export function loadWorkspace(mode: Mode): Workspace {
+export function loadWorkspace(mode: Mode, locale?: Locale): Workspace {
   try {
     const raw = localStorage.getItem(storageKey(mode))
     if (raw) {
       const saved = JSON.parse(raw)
       if (saved) migrateLegacyWorkspace(saved)
-      if (saved && validWorkspace(saved, mode)) return saved
+      if (saved && validWorkspace(saved, mode)) {
+        if (locale !== undefined) saved.session.locale = locale
+        return saved
+      }
     }
   } catch {
     // Storage may be inaccessible or contain a partial write. A fresh session can still run in memory.
   }
-  return createWorkspace(mode)
+  return createWorkspace(mode, locale)
 }
 
 export function clearWorkspace(mode: Mode): boolean {
@@ -130,10 +137,11 @@ export function saveWorkspace(state: Workspace): boolean {
   }
 }
 
-export function createSampleStudentSession(): SessionRecord {
+export function createSampleStudentSession(locale: Locale = 'en'): SessionRecord {
   return {
     schemaVersion: '1.0',
     mode: 'default',
+    locale,
     startedAt: new Date().toISOString(),
     level1: {
       initialAnswer: '2',
@@ -147,7 +155,9 @@ export function createSampleStudentSession(): SessionRecord {
       counterexampleAlignedWithRule: true,
       transferAttempts: 1,
       transferOutcome: 'post_lab_first_try',
-      explanationText: 'Both operands are int, so C truncates toward zero and -3.8 becomes -3.',
+      explanationText: locale === 'zh'
+        ? '两个操作数都是 int，C 会把商向零截断，所以 -3.8 变成 -3。'
+        : 'Both operands are int, so C truncates toward zero and -3.8 becomes -3.',
     },
     level2: {
       initialAnswer: 'No match, a = 1',
@@ -156,7 +166,9 @@ export function createSampleStudentSession(): SessionRecord {
       confidence: 'somewhat_sure',
       transferAttempts: 2,
       transferOutcome: 'solved_after_retry',
-      explanationText: 'The assignment stores -2 in x, and any non-zero value takes the if branch.',
+      explanationText: locale === 'zh'
+        ? '赋值把 -2 存入 x，赋值表达式的值非零，所以会执行 if 分支。'
+        : 'The assignment stores -2 in x, and any non-zero value takes the if branch.',
     },
     level3: {
       initialAnswer: 'Updates the last element (50) to 99',
@@ -165,7 +177,9 @@ export function createSampleStudentSession(): SessionRecord {
       confidence: 'guessing',
       transferAttempts: 1,
       transferOutcome: 'post_lab_first_try',
-      explanationText: 'Four elements have indices 0 to 3, so the loop must stop before i reaches 4.',
+      explanationText: locale === 'zh'
+        ? '四个元素的下标是 0 到 3，所以当 i 等于 4 时就不能再执行循环体了。'
+        : 'Four elements have indices 0 to 3, so the loop must stop before i reaches 4.',
     },
   }
 }

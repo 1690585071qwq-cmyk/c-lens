@@ -13,8 +13,23 @@ it('exports only the session, including empty answers and free text', () => {
   session.level3.explanationText = 'I counted from "0".\nFour slots.'
   const parsed = JSON.parse(serializeSession(session))
   expect(parsed).toStrictEqual(session)
-  expect(Object.keys(parsed).sort()).toEqual(['level1', 'level2', 'level3', 'mode', 'schemaVersion', 'startedAt'])
+  expect(Object.keys(parsed).sort()).toEqual(['level1', 'level2', 'level3', 'locale', 'mode', 'schemaVersion', 'startedAt'])
   expect(parsed.schemaVersion).toBe('1.0')
+  expect(parsed.locale).toBe('en')
+})
+
+it('exports the Chinese locale with the original learner text and canonical values', () => {
+  const session = createSampleStudentSession('zh')
+  session.level2.explanationText = '我把 -2 存入了 x。'
+  const parsed = JSON.parse(serializeSession(session))
+  expect(parsed).toStrictEqual(session)
+  expect(parsed.locale).toBe('zh')
+  expect(parsed.level2).toMatchObject({
+    initialAnswer: 'No match, a = 1',
+    reasonId: 'compare',
+    transferOutcome: 'solved_after_retry',
+    explanationText: '我把 -2 存入了 x。',
+  })
 })
 
 it('downloads the full record as JSON with a portable timestamp', async () => {

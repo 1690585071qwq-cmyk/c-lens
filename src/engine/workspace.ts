@@ -1,6 +1,6 @@
 import { divisionReasons } from '../data/levels'
 import type {
-  Confidence, DivisionReasonId, DivisionRecord, LevelId, LevelRecord, SessionRecord,
+  Confidence, DivisionReasonId, DivisionRecord, LevelId, LevelRecord, Locale, SessionRecord,
 } from '../types/diagnostic'
 import { checkCounterexampleAlignment, evaluateLevel1, shuffleDivisionReasons } from './divisionDiagnosis'
 
@@ -15,6 +15,7 @@ export interface Workspace {
 }
 
 export type Action =
+  | { type: 'locale'; locale: Locale }
   | { type: 'switch'; level: LevelId }
   | { type: 'lock'; answer: string }
   | { type: 'reason'; reasonId: string; otherReasonText: string; confidence: Confidence }
@@ -49,7 +50,7 @@ function emptyDivision(): DivisionRecord {
   }
 }
 
-export function createWorkspace(mode: SessionRecord['mode']): Workspace {
+export function createWorkspace(mode: SessionRecord['mode'], locale: Locale = 'en'): Workspace {
   return {
     active: 'level1',
     stages: { level1: 'predict', level2: 'predict', level3: 'predict' },
@@ -58,6 +59,7 @@ export function createWorkspace(mode: SessionRecord['mode']): Workspace {
     session: {
       schemaVersion: '1.0',
       mode,
+      locale,
       startedAt: new Date().toISOString(),
       level1: emptyDivision(),
       level2: emptyLevel(),
@@ -68,6 +70,10 @@ export function createWorkspace(mode: SessionRecord['mode']): Workspace {
 
 export function reduceWorkspace(state: Workspace, action: Action): Workspace {
   const { active } = state
+  if (action.type === 'locale') {
+    if (state.session.locale === action.locale) return state
+    return { ...state, session: { ...state.session, locale: action.locale } }
+  }
   if (action.type === 'switch') return action.level === active ? state : { ...state, active: action.level }
 
   let stage = state.stages[active]

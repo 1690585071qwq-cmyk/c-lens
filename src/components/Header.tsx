@@ -1,29 +1,45 @@
 import { ChartNoAxesColumn, Download, FileUser, RotateCcw } from 'lucide-react'
-import mark from '/mark.svg'
+import { tagline, useLocale } from '../i18n/locale'
 
 export type Panel = 'report' | 'sample' | 'export' | 'reset'
 
-export default function Header({ pilot, onOpen }: { pilot: boolean; onOpen: (panel: Panel) => void }) {
+interface Props {
+  pilot: boolean
+  onOpen: (panel: Panel) => void
+  onToggleLocale: () => void
+}
+
+export default function Header({ pilot, onOpen, onToggleLocale }: Props) {
+  const locale = useLocale()
+  const zh = locale === 'zh'
+  const report = zh ? '诊断报告' : 'Diagnostic Report'
+  const sample = zh ? '预览示例报告' : 'Preview Sample Report'
+  const exportLabel = zh ? '导出会话 JSON' : 'Export Session JSON'
+  const reset = zh ? '重置演示' : 'Reset Demo'
   return (
     <header className="app-header">
       <div className="header-content">
         <div className="flex shrink-0 items-center">
-          <img src={mark} width="36" height="36" alt="" />
+          <img src={`${import.meta.env.BASE_URL}mark.svg`} width="36" height="36" alt="" />
           <h1 className="ml-2 text-[23px] font-extrabold tracking-[-0.055em]">C-Lens</h1>
-          {!pilot && <p className="tagline">What does a correct answer hide?</p>}
+          {!pilot && <p className="tagline">{tagline[locale]}</p>}
         </div>
         <div className="toolbar">
-          <button type="button" className="report-button" onClick={() => onOpen('report')} aria-label="Diagnostic Report" title="Diagnostic Report">
-            <ChartNoAxesColumn size={17} strokeWidth={2.6} /><span>Diagnostic Report</span>
+          <button type="button" className="report-button" onClick={() => onOpen('report')} aria-label={report} title={report}>
+            <ChartNoAxesColumn size={17} strokeWidth={2.6} /><span>{report}</span>
           </button>
-          {!pilot && <button type="button" onClick={() => onOpen('sample')} aria-label="Preview Sample Report" title="Preview Sample Report">
-            <FileUser size={16} /><span>Preview Sample Report</span>
+          {!pilot && <button type="button" onClick={() => onOpen('sample')} aria-label={sample} title={sample}>
+            <FileUser size={16} /><span>{sample}</span>
           </button>}
-          <button type="button" onClick={() => onOpen('export')} aria-label="Export Session JSON" title="Export Session JSON">
-            <Download size={16} /><span>Export Session JSON</span>
+          <button type="button" onClick={() => onOpen('export')} aria-label={exportLabel} title={exportLabel}>
+            <Download size={16} /><span>{exportLabel}</span>
           </button>
-          <button type="button" onClick={() => onOpen('reset')} aria-label="Reset Demo" title="Reset Demo">
-            <RotateCcw size={16} /><span>Reset Demo</span>
+          <button type="button" onClick={() => onOpen('reset')} aria-label={reset} title={reset}>
+            <RotateCcw size={16} /><span>{reset}</span>
+          </button>
+          <button type="button" className="locale-toggle" onClick={onToggleLocale}
+            title={zh ? '切换到英语' : 'Switch to Simplified Chinese'} aria-pressed={zh}>
+            <span lang="en" className={!zh ? 'active' : ''}>EN</span> / <span lang="zh-Hans" className={zh ? 'active' : ''}>中文</span>
           </button>
         </div>
       </div>

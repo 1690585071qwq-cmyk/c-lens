@@ -1,3 +1,4 @@
+export type Locale = 'en' | 'zh'
 export type DivisionAnswer = '2' | '2.33' | '3'
 export type Confidence = 'guessing' | 'somewhat_sure' | 'certain'
 export type DivisionReasonId = 'truncate' | 'round' | 'floor' | 'ceil' | 'decimal' | 'other'
@@ -46,6 +47,7 @@ export interface DivisionRecord extends LevelRecord<DivisionAnswer, DivisionReas
 export interface SessionRecord {
   schemaVersion: '1.0'
   mode: 'default' | 'pilot'
+  locale: Locale
   startedAt: string
   level1: DivisionRecord
   level2: LevelRecord
