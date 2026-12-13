@@ -2,7 +2,7 @@
 
 ConstructEd 2026 · Understand and Diagnose
 
-[Live Demo URL] · [90s Demo Video URL]
+[Live demo · Judge view](https://1690585071qwq-cmyk.github.io/c-lens/) · [Pilot mode](https://1690585071qwq-cmyk.github.io/c-lens/?pilot=1) · [90s Demo Video URL]
 
 Two learners predict that `7 / 3` gives `2` in C. One rounds to the nearest whole number. The other moves down to the next lower number. Both get credit on a value-only quiz. Change the numerator to `8` and rounding breaks. Change the sign to `-7` and moving down breaks.
 
@@ -84,7 +84,7 @@ Vite bundles React, TypeScript, Tailwind CSS, Lucide icons and locally served fo
 ## Static deployment
 
 - **[Vercel](https://vercel.com/docs/frameworks/frontend/vite)** — Import the repository and set the root directory to the folder containing this package. Select the Vite preset if prompted. The build command is `npm run build` and the output directory is `dist`. No environment variables or server functions are needed.
-- **[GitHub Pages](https://vite.dev/guide/static-deploy.html#github-pages)** — For a project site at `https://<user>.github.io/<repo>/`, add `base: '/<repo>/'` inside `defineConfig` in [vite.config.ts](vite.config.ts), replacing `<repo>` with the repository name. At the domain root, keep the default `/`. Choose GitHub Actions under Settings → Pages, run `npm ci` and `npm run build` in the app directory and upload its `dist` directory as the Pages artifact. The pilot URL for a project site ends in `/<repo>/?pilot=1`.
+- **[GitHub Pages](https://vite.dev/guide/static-deploy.html#github-pages)** — Each push to `main` triggers the [Pages workflow](.github/workflows/pages.yml). It installs dependencies, runs the tests, checks types and deploys `dist`. To reproduce the Pages build locally, run `npm run build -- --mode github-pages` and then `npm run preview -- --mode github-pages`. This mode uses `/c-lens/` as the base path. Standard builds use `/`.
 
 ## C semantics
 
